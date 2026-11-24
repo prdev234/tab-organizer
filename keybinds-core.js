@@ -28,6 +28,7 @@ globalThis.Keybinds = globalThis.Keybinds || (() => {
         { id: 'clearSelection', scope: 'board', group: 'Board', label: 'Clear selection', defaults: ['Escape'] },
         { id: 'minimizeAll', scope: 'board', group: 'Board', label: 'Minimize / expand all windows', defaults: [] },
         { id: 'loadAll', scope: 'board', group: 'Board', label: 'Load all tabs', defaults: [] },
+        { id: 'unloadAll', scope: 'board', group: 'Board', label: 'Unload all tabs', defaults: [] },
         { id: 'pauseAll', scope: 'board', group: 'Board', label: 'Pause all media', defaults: [] },
         { id: 'switcherOpenOlder', scope: 'page', group: 'Any page', label: 'Open tab switcher on an older tab', defaults: ['Alt+Shift+ArrowDown'] },
         { id: 'switcherOpenNewer', scope: 'page', group: 'Any page', label: 'Open tab switcher on a newer tab', defaults: ['Alt+Shift+ArrowUp'] },

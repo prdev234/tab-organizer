@@ -647,6 +647,12 @@ function createGroup(items = [], idx, windowId = null, titleText = '-') {
         e.preventDefault();
         group.classList.add('dragover');
         if (!draggedItem) return;
+        // A minimized box hides its tabs, so there is no position to show: the
+        // summary line lights up instead and the drop goes at the end.
+        if (group.classList.contains('minimized')) {
+            clearPlaceholder();
+            return;
+        }
         const afterElement = getDragAfterElement(group, e.clientX, e.clientY);
         clearPlaceholder();
         placeholder = document.createElement('div');
@@ -696,7 +702,8 @@ function createGroup(items = [], idx, windowId = null, titleText = '-') {
         const childrenArray = Array.from(group.children).filter(ch =>
             (ch.classList.contains('grid-item') && !movingIds.has(Number(ch.dataset.id))) || ch === placeholder
         );
-        let newIndex = placeholder && placeholder.parentElement === group
+        // A minimized box always takes dropped tabs at the end.
+        let newIndex = !group.classList.contains('minimized') && placeholder && placeholder.parentElement === group
             ? childrenArray.indexOf(placeholder)
             : childrenArray.length;
         clearPlaceholder();
@@ -789,20 +796,8 @@ function createGroup(items = [], idx, windowId = null, titleText = '-') {
     // instead; double-clicking it (or the box's empty space) expands it again.
     if (minimized) {
         group.classList.add('minimized');
-        const summary = document.createElement('div');
-        summary.className = 'minimized-summary';
+        const summary = createTabSummary(items);
         summary.dataset.hint = 'Minimized window: double-click to expand it · click to select its tabs';
-        const icons = document.createElement('span');
-        icons.className = 'minimized-icons';
-        for (const tab of items.slice(0, MINIMIZED_ICON_COUNT)) {
-            const img = document.createElement('img');
-            img.src = getFaviconUrl(tab.url, 16);
-            img.alt = '';
-            icons.appendChild(img);
-        }
-        const count = document.createElement('span');
-        count.textContent = `${items.length} tab${items.length === 1 ? '' : 's'}`;
-        summary.append(icons, count);
         group.appendChild(summary); // clicks: see the box's click/dblclick handlers
     }
 
@@ -816,6 +811,26 @@ function createGroup(items = [], idx, windowId = null, titleText = '-') {
 }
 
 const MINIMIZED_ICON_COUNT = 12; // favicons shown in a minimized box's summary
+
+// One-line summary of a window's tabs (favicons + tab count): minimized boxes
+// and the selection toolbar's "move to window" menu.
+function createTabSummary(items) {
+    const summary = document.createElement('div');
+    summary.className = 'minimized-summary';
+    const icons = document.createElement('span');
+    icons.className = 'minimized-icons';
+    for (const tab of items.slice(0, MINIMIZED_ICON_COUNT)) {
+        const img = document.createElement('img');
+        img.src = getFaviconUrl(tab.url, 16);
+        img.alt = '';
+        icons.appendChild(img);
+    }
+    const count = document.createElement('span');
+    count.className = 'minimized-count';
+    count.textContent = `${items.length} tab${items.length === 1 ? '' : 's'}`;
+    summary.append(icons, count);
+    return summary;
+}
 
 // Minimize or expand window boxes on the board, and remember it (saved with
 // sessions like titles; see serializeTabGroups).
@@ -1143,6 +1158,38 @@ function bindForceLoadNumber(inputId, key, fallback, { max = Infinity, integer =
 bindForceLoadNumber('force-load-timeout', 'forceLoadTimeoutSec', 6);
 bindForceLoadNumber('force-load-parallel', 'forceLoadParallel', 8, { max: 32, integer: true });
 
+/* Unload tabs -------------------------------------------------------- */
+// The opposite of force load: discards loaded tabs so they stop using memory.
+// They stay open and reload when opened. Skips the active tab of each window
+// (the browser can't discard it), tabs playing audio, this extension's pages
+// and tabs a force load is still working on.
+
+async function unloadTabs(tabIds) {
+    const wanted = new Set(tabIds);
+    const tabs = (await chrome.tabs.query({})).filter(t =>
+        wanted.has(t.id) && !t.active && !t.audible && !t.discarded &&
+        t.status !== 'unloaded' && !isOwnPage(t.url) && !forceLoadPending.has(t.id));
+    let unloaded = 0;
+    await runLimited(tabs, 8, async (t) => {
+        try {
+            await chrome.tabs.discard(t.id);
+            unloaded++;
+        } catch (e) {
+            // Some pages (e.g. browser-internal ones) can't be discarded.
+        }
+    });
+    return unloaded;
+}
+
+const unloadAllBtn = document.getElementById('unload-all-btn');
+let unloadAllLabelTimer = null;
+unloadAllBtn.addEventListener('click', async () => {
+    const n = await unloadTabs((groupData || []).flat().map(t => t.id));
+    unloadAllBtn.textContent = n ? `Unloaded ${n} tab${n === 1 ? '' : 's'}` : 'Nothing to unload';
+    clearTimeout(unloadAllLabelTimer);
+    unloadAllLabelTimer = setTimeout(() => { unloadAllBtn.textContent = 'Unload all tabs'; }, 2500);
+});
+
 /* Pause media -------------------------------------------------------- */
 // Pauses the video/audio players in tabs (the service worker injects the same
 // pause used by force load; media-control.js). From the top bar (every tab)
@@ -1233,7 +1280,7 @@ document.addEventListener('click', (e) => {
 /* Selection toolbar ------------------------------------------------- */
 // With any tab selected, a small toolbar floats above the topmost selected
 // tab: download or save them, force load them, pause their media, move them
-// to a new window, or close them all.
+// to another or a new window, or close them all.
 // (A tab's own × still closes only that tab, like in the browser.) Delete does
 // the same as the close button and Escape clears the selection.
 
@@ -1258,6 +1305,78 @@ moveSelectedBtn.addEventListener('click', () => {
     const tabs = selectedTabs();
     if (tabs.length) moveTabsToNewWindow(tabs);
 });
+
+// "Move to window" menu: one line per window (title + the minimized box's tab
+// summary). It's a snapshot taken when opened. The tabs go to the window's end.
+const moveToWindowBtn = document.createElement('button');
+moveToWindowBtn.type = 'button';
+moveToWindowBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7v-2h7V5h-7V3zM3 11h8.17L8.59 8.41 10 7l5 5-5 5-1.41-1.41L11.17 13H3v-2z"/></svg>';
+moveToWindowBtn.title = 'Move selected tabs to another window…';
+moveToWindowBtn.setAttribute('aria-expanded', 'false');
+
+const moveToWindowMenu = document.createElement('div');
+moveToWindowMenu.id = 'move-to-window-menu';
+moveToWindowMenu.hidden = true;
+
+function closeMoveToWindowMenu() {
+    moveToWindowMenu.hidden = true;
+    moveToWindowBtn.setAttribute('aria-expanded', 'false');
+}
+
+function openMoveToWindowMenu() {
+    const selected = selectedTabs();
+    moveToWindowMenu.replaceChildren(...(groupData || []).filter(g => g.length).map(tabs => {
+        const windowId = tabs[0].windowId;
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.className = 'move-window-row';
+        const title = document.createElement('span');
+        title.className = 'move-window-title';
+        title.classList.toggle('untitled', !titles[windowId]);
+        title.textContent = saveNameFor([tabs]); // the first tab's title if it has none
+        row.append(title, createTabSummary(tabs));
+        // Nothing to move if the whole selection is in this window already.
+        row.disabled = selected.every(t => t.windowId === windowId);
+        row.title = row.disabled ? 'The selected tabs are already in this window' : `Move selected tabs to "${title.textContent}"`;
+        row.addEventListener('click', () => moveSelectedToWindow(windowId));
+        return row;
+    }));
+    moveToWindowMenu.hidden = false;
+    moveToWindowBtn.setAttribute('aria-expanded', 'true');
+
+    // Below the toolbar (above it if there's more room there), kept on screen.
+    const bar = selectionToolbar.getBoundingClientRect();
+    const viewWidth = document.documentElement.clientWidth;
+    const below = window.innerHeight - bar.bottom - 12;
+    const above = bar.top - 12;
+    const up = moveToWindowMenu.scrollHeight > below && above > below;
+    moveToWindowMenu.style.maxHeight = `${Math.max(80, Math.min(480, up ? above : below))}px`;
+    moveToWindowMenu.style.top = up ? 'auto' : 'calc(100% + 6px)';
+    moveToWindowMenu.style.bottom = up ? 'calc(100% + 6px)' : 'auto';
+    const left = Math.max(4, Math.min(bar.left, viewWidth - moveToWindowMenu.offsetWidth - 4));
+    moveToWindowMenu.style.left = `${left - bar.left - selectionToolbar.clientLeft}px`;
+}
+
+function moveSelectedToWindow(windowId) {
+    const ids = selectedTabs().map(t => t.id);
+    closeMoveToWindowMenu();
+    if (!ids.length) return;
+    clearSelection();
+    moveTabsToWindow(ids, windowId, -1); // re-syncs the board
+}
+
+moveToWindowBtn.addEventListener('click', () => {
+    if (moveToWindowMenu.hidden) openMoveToWindowMenu();
+    else closeMoveToWindowMenu();
+});
+// Closes on a click elsewhere, or Escape (which then keeps the selection).
+document.addEventListener('mousedown', closeMoveToWindowMenu);
+window.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || moveToWindowMenu.hidden) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    closeMoveToWindowMenu();
+}, true);
 
 // Download / save the selected tabs. Each tab stays in the window it is in
 // now (with that window's title); to save them as one window, move them to a
@@ -1296,9 +1415,12 @@ pauseSelectedBtn.addEventListener('click', () => {
     pauseMediaTabs(selectedTabs().map(t => t.id));
 });
 
-selectionToolbar.append(selectionCount, downloadSelectedBtn, saveSelectedBtn, forceLoadSelectedBtn, pauseSelectedBtn, moveSelectedBtn, closeSelectedBtn);
+selectionToolbar.append(selectionCount, downloadSelectedBtn, saveSelectedBtn, forceLoadSelectedBtn, pauseSelectedBtn, moveToWindowBtn, moveSelectedBtn, closeSelectedBtn, moveToWindowMenu);
 // Clicks on the toolbar must not reach the board (which could change the selection).
-selectionToolbar.addEventListener('mousedown', e => e.stopPropagation());
+selectionToolbar.addEventListener('mousedown', e => {
+    e.stopPropagation();
+    if (!moveToWindowBtn.contains(e.target) && !moveToWindowMenu.contains(e.target)) closeMoveToWindowMenu();
+});
 document.body.appendChild(selectionToolbar);
 
 // Selected tabs that still exist, in on-screen order.
@@ -1338,6 +1460,7 @@ function updateSelectionToolbar() {
     const els = Array.from(document.querySelectorAll('.grid-item.selected'));
     if (!selectedTabIds.size || !els.length) {
         selectionToolbar.hidden = true;
+        closeMoveToWindowMenu();
         return;
     }
     // Topmost selected tab (leftmost on ties). Tabs in a minimized box are
@@ -1375,6 +1498,7 @@ const KEYBIND_BUTTONS = {
     saveSession: 'internal-save-btn',
     minimizeAll: 'minimize-all-btn',
     loadAll: 'force-load-btn',
+    unloadAll: 'unload-all-btn',
     pauseAll: 'pause-all-btn',
 };
 

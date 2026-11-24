@@ -62,7 +62,7 @@ Note for Windows: `Alt+Shift` is also Windows' default shortcut for changing key
 
 **Settings > Keybinds…** opens a page listing every keyboard shortcut. Click **Add key** next to an action and press the combination you want; click × on a key to remove it, **Reset** to go back to an action's default, or **Reset all to defaults**. Changes are saved straight away and apply everywhere, including pages that are already open, and an action can have more than one key.
 
-- **Board**: save (Ctrl+S), close selected tabs (Delete), clear selection (Esc), plus Minimize all, Load all tabs and Pause all media, which have no key until you give them one. Keys without Ctrl/Alt are ignored while you type in a text box.
+- **Board**: save (Ctrl+S), close selected tabs (Delete), clear selection (Esc), plus Minimize all, Load all tabs, Unload all tabs and Pause all media, which have no key until you give them one. Keys without Ctrl/Alt are ignored while you type in a text box.
 - **Any page**: opening the tab switcher (Alt+Shift+Up/Down). These must include Ctrl or Alt, so typing on web pages is never taken over.
 - **Tab switcher**: moving (arrows), switching (Enter) and cancelling (Esc) while it's open.
 - The page warns when a key is used by two actions that can clash, or by a browser shortcut (the browser shortcut wins).
@@ -99,6 +99,7 @@ Clicking a window box's empty space (around or between its tabs) selects all of 
 Whenever a tab is selected, a small toolbar appears above the selection:
 
 - **Download** / **Save internally**: saves just the selected tabs, the same way as a window's own buttons. Each tab is saved in the window it's in now, with that window's title. To save them together as one window, move them to a new window first.
+- **Move to another window**: opens a list of the windows, one per line, with each window's title (or its first tab's title, in italics, if it has none) and the same tab icons and count as a minimized box. Clicking one moves the selected tabs to the end of that window. Esc or a click elsewhere closes the list; Esc keeps the selection.
 - **Move to a new window**.
 - **Close** all selected tabs (same as the Delete key). Esc clears the selection.
 
@@ -153,6 +154,10 @@ Restored tabs, tabs the browser unloaded to save memory, and tabs that haven't l
 - How long each tab took (load, screenshot) is logged in the extension's service worker console: open chrome://extensions, click "service worker" under Tab Organizer, and look for "[force load]" lines.
 - A screenshot is taken of each loaded page for the hover preview. To take screenshots of tabs you aren't looking at, the extension uses Chrome's debugging interface, so Chrome shows a "Tab Organizer started debugging this browser" bar while it runs. It goes away by itself when the loading finishes.
 - The loading carries on if you close or reload the board.
+
+## Unload all tabs
+
+**Unload all tabs** (next to Load all tabs) does the opposite: it unloads every loaded tab to free memory. The tabs stay open on the board and in their windows and load again when you open them. The button briefly says how many it unloaded. Each window's active tab (the browser can't unload it), tabs playing audio, browser and extension pages, and tabs a Load all tabs is still working on are skipped.
 
 # To do
 

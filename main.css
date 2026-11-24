@@ -284,6 +284,72 @@
             background: #b32b2b;
         }
 
+        /* "Move to window" menu: one line per window. */
+        #move-to-window-menu {
+            position: absolute;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            width: min(560px, calc(100vw - 32px));
+            box-sizing: border-box;
+            padding: 4px;
+            overflow-y: auto;
+            background: #1E1E1E;
+            border: 2px solid #666;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px #000a;
+        }
+
+        #move-to-window-menu[hidden] {
+            display: none;
+        }
+
+        #selection-toolbar .move-window-row {
+            flex: 0 0 auto;
+            justify-content: flex-start;
+            gap: 10px;
+            width: 100%;
+            height: 38px;
+            padding: 0 6px;
+            background: none;
+            border: none;
+            border-radius: 6px;
+            color: white;
+            font-size: 14px;
+            text-align: left;
+        }
+
+        #selection-toolbar .move-window-row:hover:not(:disabled) {
+            background: #2196F3;
+        }
+
+        #selection-toolbar .move-window-row:disabled {
+            background: none;
+            opacity: 0.4;
+            cursor: default;
+        }
+
+        .move-window-title {
+            flex: 0 0 40%;
+            overflow: hidden;
+            white-space: nowrap;
+            text-overflow: ellipsis;
+        }
+
+        .move-window-title.untitled {
+            font-style: italic;
+        }
+
+        .move-window-row .minimized-summary {
+            flex: 1 1 0;
+            cursor: inherit;
+        }
+
+        .move-window-row:hover:not(:disabled) .minimized-summary {
+            border-color: white;
+            color: white;
+        }
+
         .grid-item.dragging {
             opacity: 0.5;
         }
@@ -546,6 +612,11 @@
             gap: 4px;
             min-width: 0;
             overflow: hidden;
+        }
+
+        .minimized-count {
+            flex: 0 0 auto;
+            white-space: nowrap;
         }
 
         .minimized-icons img {
