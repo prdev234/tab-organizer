@@ -374,6 +374,7 @@ function createEditableTitleBox(parentElement, windowId) {
     title.className = 'editable-title';
     title.id = `window-title-${windowId}`;
     title.value = titles[windowId] || "";
+    title.placeholder = 'Untitled window'; // shown by the modern theme only (main.css hides it)
     title.dataset.hint = 'Name this window. The name comes back after a browser restart.';
     parentElement.appendChild(title);
     
@@ -935,7 +936,7 @@ function createGridItem(itemObj) {
         item.classList.add('force-loading');
     }
     if (isBoardTab(itemObj)) {
-        item.style.background = "green";
+        item.classList.add('board-tab'); // green; each theme sets its own shade
     }
 
     item.draggable = true;
@@ -1457,6 +1458,8 @@ function clearSelection() {
 function updateSelectionToolbar() {
     // Forget tabs that have closed since they were selected.
     for (const id of selectedTabIds) if (!getItemById(id)) selectedTabIds.delete(id);
+    // The tab search's results show the same selection (tab-search.js loads after this file).
+    if (typeof tabSearch !== 'undefined') tabSearch.syncSelection();
     const els = Array.from(document.querySelectorAll('.grid-item.selected'));
     if (!selectedTabIds.size || !els.length) {
         selectionToolbar.hidden = true;
@@ -1641,6 +1644,7 @@ function renderBoard() {
     layoutBoard();
     applyPendingFocus();
     highlightActiveTab()
+    if (typeof tabSearch !== 'undefined') tabSearch.refresh(); // open results follow the tabs
     //console.log("groupData:", groupData)
 }
 
@@ -1754,12 +1758,25 @@ audioGlowCheckbox.addEventListener('change', (e) => {
     if (groupData) renderBoard();
 });
 
+// "theme": classic or modern (theme.js applies it; modern.css holds the look).
+const themeSelect = document.getElementById('theme-select');
+themeSelect.value = savedTheme();
+themeSelect.addEventListener('change', () => {
+    setTheme(themeSelect.value);
+    layoutBoard(); // box heights change with the theme, so re-place them in the columns
+});
+
 // Settings dropdown in the top bar. Closes on a click outside it or Escape.
 const settingsBtn = document.getElementById('settings-btn');
 const settingsPanel = document.getElementById('settings-panel');
 function setSettingsOpen(open) {
     settingsPanel.hidden = !open;
     settingsBtn.setAttribute('aria-expanded', String(open));
+    if (!open) return;
+    // Under the button, moved left as far as it takes to stay in the window.
+    settingsPanel.style.left = '0px';
+    const overflow = settingsPanel.getBoundingClientRect().right - (document.documentElement.clientWidth - 8);
+    if (overflow > 0) settingsPanel.style.left = `${-overflow}px`;
 }
 settingsBtn.addEventListener('click', () => setSettingsOpen(settingsPanel.hidden));
 document.addEventListener('mousedown', (e) => {

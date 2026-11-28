@@ -6,6 +6,8 @@
     <title>Reflection Board</title>
     <link rel="icon" href="icon32.png">
     <link rel="stylesheet" href="main.css">
+    <link rel="stylesheet" href="modern.css">
+    <script src="theme.js"></script>
 </head>
 
 <body>
@@ -26,6 +28,12 @@
         <button type="button" id="settings-btn" class="state-btn" aria-expanded="false" aria-controls="settings-panel"
             data-hint="Options">Settings</button>
         <div id="settings-panel" hidden>
+            <label class="settings-option" data-hint="How the board and the keybinds page look: classic (the original) or modern">
+                theme <select id="theme-select" class="settings-select">
+                    <option value="classic">classic</option>
+                    <option value="modern">modern</option>
+                </select>
+            </label>
             <label class="settings-option" data-hint="Tab history hotkeys switch the tab in its window but keep you on the board">
                 <input type="checkbox" id="active-tab-history"> view history in app
             </label>
@@ -53,6 +61,10 @@
             <label class="settings-option" data-hint="How long a hint stays up, in seconds. 0 keeps it up until the next one.">
                 hint seconds <input type="number" id="hint-seconds" min="0" step="0.5">
             </label>
+            <div class="settings-group" data-hint="How the tab search box finds tabs (a tab matches if any ticked method finds it). Results are listed in board order.">
+                <div class="settings-group-title">search methods</div>
+                <div id="search-methods"></div>
+            </div>
             <button type="button" id="keybinds-btn" class="state-btn settings-page-btn" data-hint="Open the keybinds page to see and change keyboard shortcuts">Keybinds…</button>
         </div>
     </div>
@@ -108,6 +120,7 @@
     <script src="shared.js"></script>
     <script src="keybinds-core.js"></script>
     <script src="main.js"></script>
+    <script src="tab-search.js"></script>
     <script src="saves.js"></script>
     <script src="unsaved.js"></script>
     <script src="hints.js"></script>

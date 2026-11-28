@@ -107,6 +107,30 @@ You can drag a tab between windows by moving them to a different box
 
 If you drag a tab outside of all the boxes, it will open that tab in a new window. It will not focus to that window, but of course you can right click on it to get immediately to the new window and its first tab.
 
+## Searching tabs
+
+The search box at the right end of the top bar finds tabs as you type, and lists them in a dropdown in board order, under a header with each window's title (or its first tab's title, in italics, if it has none). Each result shows its title, address and state (active, unloaded, playing, muted), and a badge saying which search method found it and where (title, URL or both). **Search in** (Title, URL or Both), at the top right of the dropdown, chooses where to search. Addresses are searched without their `https://` and `www.`, so `github` finds github.com tabs. Put `|` between searches to find either (`youtube | twitch`).
+
+The results select tabs exactly like tabs on the board, and it's the same selection, so the selection toolbar works on them:
+
+- Click selects just that tab, Ctrl+click adds or removes it, Shift+click selects the range of results from the last one you clicked.
+- **Select all** (top of the dropdown) selects every result, or deselects them all if they're all selected already. Ctrl+click it to add the results to what's already selected.
+- Up/Down move through the results (the tab is outlined on the board), Enter selects (with Ctrl or Shift as above), right-click goes to the tab, Esc closes the dropdown and keeps the selection.
+
+**Settings > search methods** chooses how tabs are found (a tab matches if any ticked method finds it; the badge names the first one in this list that did):
+
+- **Trie**: starts with what you type (with spaces: all its words anywhere).
+- **Exact**: contains what you type anywhere.
+- **Equivalents**: like Trie, but look-alike characters (0/o, 1/l/i, 5/s…) and Shift slips on the number row count as the same.
+- **One mistake**: allows one wrong, missing, extra or swapped character (for searches of 4 or more characters).
+- **BM25**: ranks tabs by how well their words match yours.
+
+Trie, Exact and One mistake are on to start with. The methods are the same as the financial dashboard's ticker search (virtual-table-js).
+
+## Themes
+
+**Settings > theme** switches between **classic** (the original look) and **modern** (slate cards, the system font, rounder corners and an indigo accent; window titles sit inside their box's header, and the window's buttons fade in beside them). The keybinds page follows the same theme, and the choice is remembered.
+
 ## Saving and loading
 
 There are two kinds of save states: **internal** and **JSON file**. Both save every window, its tabs and its title.

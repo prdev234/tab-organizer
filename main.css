@@ -123,6 +123,11 @@
             background-color: rgb(189, 132, 132);
         }
 
+        /* This board's own tab. */
+        .grid-item.board-tab {
+            background: green;
+        }
+
         /* Heading row with the hover-hint line (hints.js) to its right. */
         .board-header {
             display: flex;
@@ -188,7 +193,7 @@
             left: 0;
             z-index: 200;
             width: max-content;
-            max-width: min(560px, calc(100vw - 32px));
+            max-width: min(380px, calc(100vw - 32px)); /* the search methods wrap */
             padding: 12px 16px;
             background: #1E1E1E;
             border: 2px solid #666;
@@ -780,6 +785,11 @@
             background-color: #292929;
         }
 
+        /* The classic look has no placeholder text (modern.css shows it). */
+        .editable-title::placeholder {
+            color: transparent;
+        }
+
         /* Container for grouping these buttons */
         .button-container {
             display: flex;
@@ -1016,6 +1026,7 @@
         .load-dialog-actions {
             display: flex;
             justify-content: flex-end;
+            gap: 8px;
             margin-top: 12px;
         }
 
@@ -1279,4 +1290,283 @@
 
         .child-grid.focus-flash {
             animation: focusFlash 1.5s ease-out;
+        }
+
+        /* Tab search box (tab-search.js) at the end of the top bar: Title / URL
+           toggles, the box, and a dropdown of matching tabs below it. Rows are
+           selected like tiles (same colour as .grid-item.selected); the row
+           under the pointer or arrow keys gets a blue bar on its left, and its
+           tile on the board an outline (.search-peek). */
+        /* Takes the rest of the row; the box shrinks (down to 150px) before
+           the search wraps onto a line of its own. */
+        .tab-search {
+            position: relative;
+            flex: 1 1 200px;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 8px;
+            margin: 0 0 0 auto;
+        }
+
+        #tab-search-input {
+            flex: 0 1 260px;
+            min-width: 150px;
+            max-width: 260px;
+            padding: 4px 8px;
+            background: #111;
+            color: white;
+            border: 1px solid #666;
+            border-radius: 4px;
+            font-size: 13px;
+        }
+
+        #tab-search-input:focus {
+            outline: none;
+            border-color: #2196F3;
+        }
+
+        .tsbox {
+            position: absolute;
+            z-index: 210;
+            top: calc(100% + 6px);
+            right: 0;
+            width: min(520px, calc(100vw - 40px));
+            background: #1E1E1E;
+            border: 2px solid #666;
+            border-radius: 8px;
+            box-shadow: 0 8px 26px #000a;
+            overflow: hidden;
+        }
+
+        .tsbox[hidden] {
+            display: none;
+        }
+
+        .tshead {
+            display: flex;
+            align-items: center;
+            padding: 6px 12px;
+            border-bottom: 1px solid #333;
+        }
+
+        /* "Search in": Title / URL / Both, at the right of the dropdown's header. */
+        .tsscope {
+            display: flex;
+            align-items: center;
+            margin-left: auto;
+            color: #999;
+            font-size: 12px;
+            user-select: none;
+        }
+
+        .tsscope-label {
+            margin-right: 8px;
+        }
+
+        .tsscope-opt {
+            position: relative;
+            padding: 2px 10px;
+            border: 1px solid #666;
+            margin-left: -1px;
+            color: #ccc;
+            cursor: pointer;
+        }
+
+        .tsscope-opt:nth-child(2) {
+            border-radius: 4px 0 0 4px;
+        }
+
+        .tsscope-opt:last-child {
+            border-radius: 0 4px 4px 0;
+        }
+
+        .tsscope-opt input {
+            position: absolute;
+            opacity: 0;
+            width: 0;
+            height: 0;
+            margin: 0;
+        }
+
+        .tsscope-opt:has(input:checked) {
+            z-index: 1;
+            background: #2196F3;
+            border-color: #2196F3;
+            color: white;
+        }
+
+        .tsscope-opt:has(input:focus-visible) {
+            outline: 2px solid #2196F3;
+            outline-offset: 1px;
+        }
+
+        .tsall {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            color: #ccc;
+            font-size: 13px;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .tslist {
+            max-height: min(60vh, 520px);
+            overflow: auto;
+        }
+
+        .tsitem {
+            padding: 7px 12px;
+            border-bottom: 1px solid #333;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .tsitem.on {
+            background: #111;
+            box-shadow: inset 3px 0 #2196F3;
+        }
+
+        .tsitem.selected {
+            background: rgb(189, 132, 132);
+        }
+
+        .tsitem.selected.on {
+            background: rgb(170, 112, 112);
+        }
+
+        .tsline {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            min-width: 0;
+        }
+
+        .tsline img {
+            width: 16px;
+            height: 16px;
+            border-radius: 3px;
+            flex: 0 0 auto;
+        }
+
+        .tstitle {
+            flex: 1 1 0;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            font-family: Georgia, 'Times New Roman', Times, serif;
+            font-weight: normal;
+        }
+
+        .tsbadge {
+            flex: 0 0 auto;
+            font-size: 11px;
+            border: 1px solid #2196F3;
+            color: #8ab4f8;
+            border-radius: 99px;
+            padding: 0 8px;
+            white-space: nowrap;
+        }
+
+        .tsurl {
+            margin: 2px 0 0 24px;
+            color: #8ab4f8;
+            font-size: 12px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .tsmeta {
+            margin-left: 24px;
+            font-size: 12px;
+            color: #999;
+        }
+
+        /* Window header above each window's results; stays at the top of the
+           list while its results scroll by. */
+        .tswinhead {
+            position: sticky;
+            top: 0;
+            z-index: 1;
+            display: flex;
+            align-items: baseline;
+            gap: 10px;
+            padding: 5px 12px;
+            background: #000;
+            border-bottom: 1px solid #333;
+            color: #ddd;
+            font-size: 13px;
+            font-weight: bold;
+        }
+
+        .tswinname {
+            flex: 1 1 0;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .tswinname.untitled {
+            font-style: italic;
+            font-weight: normal;
+        }
+
+        .tswincount {
+            flex: 0 0 auto;
+            color: #888;
+            font-size: 12px;
+            font-weight: normal;
+        }
+
+        .tsitem.selected .tsurl,
+        .tsitem.selected .tsmeta,
+        .tsitem.selected .tsbadge {
+            color: #fff;
+            border-color: #fff;
+        }
+
+        .tsfoot {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 6px 12px;
+            color: #999;
+            font-size: 12px;
+        }
+
+        .grid-item.search-peek {
+            outline: 2px dashed #2196F3;
+            outline-offset: 1px;
+        }
+
+        /* Settings: theme picker and the search methods group. */
+        .settings-select {
+            padding: 2px 4px;
+            background: #222;
+            color: #ddd;
+            border: 2px solid #666;
+            border-radius: 6px;
+        }
+
+        .settings-group {
+            margin-top: 6px;
+            padding-top: 6px;
+            border-top: 1px solid #333;
+        }
+
+        .settings-group-title {
+            color: #888;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        #search-methods {
+            display: flex;
+            flex-wrap: wrap;
+            column-gap: 14px;
         }
