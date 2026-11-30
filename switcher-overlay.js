@@ -16,6 +16,15 @@
 
     const BOARD_GREEN = 'green'; // same colour as the board's own tile
 
+    // Theme (Settings > theme), shared by theme.js through chrome.storage.local.
+    let theme = 'classic';
+    try {
+        chrome.storage.local.get('theme', (r) => { if (r && r.theme) theme = r.theme; });
+        chrome.storage.onChanged.addListener((changes, area) => {
+            if (area === 'local' && changes.theme) theme = changes.theme.newValue || 'classic';
+        });
+    } catch (e) { /* extension reloaded */ }
+
     // Current keybinds (defaults until storage has been read).
     let binds = Keybinds.resolve({});
     Keybinds.watch((map) => { binds = map; });
@@ -88,6 +97,34 @@
         img:not([src]) { visibility: hidden; }
         .title { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
         .meta { flex: 0 0 auto; color: #888; font-size: 12px; font-family: sans-serif; }
+
+        /* Modern theme (modern.css's palette; the banner is its muted board-tab green) */
+        .backdrop.modern {
+            background: rgba(5, 7, 12, 0.45);
+            font-family: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+            -webkit-font-smoothing: antialiased;
+        }
+        .modern .panel {
+            background: #151821; color: #e7e9ef;
+            border: 1px solid #353b4a; border-radius: 14px;
+            box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.3);
+            color-scheme: dark; scrollbar-color: #353b4a transparent;
+        }
+        .modern .banner {
+            padding: 11px 16px; background: rgba(62, 207, 142, 0.13); color: #b5ecd2;
+            border-bottom: 1px solid rgba(62, 207, 142, 0.3);
+            font-size: 13.5px; font-weight: 600;
+        }
+        .modern .dot { width: 8px; height: 8px; background: #3ecf8e; }
+        .modern .hint { padding: 7px 16px; color: #6b7383; border-bottom: 1px solid #262b36; }
+        .modern li {
+            height: 38px; margin-bottom: 2px; padding: 0 10px;
+            border: none; border-radius: 8px; background: transparent;
+            font-family: inherit; font-size: 13.5px;
+        }
+        .modern li:hover { background: #1c202b; }
+        .modern li.current { background: rgba(123, 140, 255, 0.16); box-shadow: inset 0 0 0 1px #7b8cff; }
+        .modern .meta { color: #6b7383; font-family: inherit; }
     `;
 
     function applyStyles(root) {
@@ -109,6 +146,7 @@
 
         const backdrop = document.createElement('div');
         backdrop.className = 'backdrop';
+        backdrop.classList.toggle('modern', theme === 'modern');
         backdrop.addEventListener('mousedown', (e) => {
             if (e.target === backdrop) finish('switcher_cancel');
         });

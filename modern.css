@@ -110,6 +110,10 @@ html[data-theme="modern"] {
         border-radius: 8px;
     }
 
+    .button-container > .icon-state-btn {
+        padding: 5px 7px;
+    }
+
     .primary-btn {
         background: var(--m-accent-2);
         border-color: var(--m-accent-2);
@@ -459,33 +463,32 @@ html[data-theme="modern"] {
     /* Selection toolbar ------------------------------------------------ */
     #selection-toolbar {
         gap: 2px;
-        padding: 5px 6px;
-        background: rgba(28, 32, 43, 0.92);
-        border: 1px solid var(--m-line-2);
-        border-radius: 10px;
-        box-shadow: var(--m-shadow-pop);
-        backdrop-filter: blur(8px);
+        padding: 3px 4px 3px 6px;
+        background: var(--m-accent-softer);
+        border: 1px solid rgba(123, 140, 255, 0.45);
+        border-radius: 8px;
         color: var(--m-text);
         font-family: var(--m-font);
     }
 
     #selection-toolbar .selection-count {
-        padding: 0 8px 0 4px;
+        color: var(--m-text);
+        font-size: 12.5px;
         font-weight: 600;
     }
 
     #selection-toolbar button {
-        width: 28px;
-        height: 28px;
+        width: 26px;
+        height: 26px;
         background: transparent;
         border: none;
-        border-radius: 7px;
-        color: var(--m-muted);
+        border-radius: 6px;
+        color: var(--m-text-2);
     }
 
     #selection-toolbar button svg {
-        width: 16px;
-        height: 16px;
+        width: 15px;
+        height: 15px;
     }
 
     #selection-toolbar button:hover {
@@ -506,8 +509,7 @@ html[data-theme="modern"] {
         box-shadow: var(--m-shadow-pop);
     }
 
-    #selection-toolbar .move-window-row {
-        width: 100%; /* not the 28px of the toolbar's icon buttons above */
+    #move-to-window-menu .move-window-row {
         height: 40px;
         padding: 0 8px;
         border-radius: 8px;
@@ -515,7 +517,7 @@ html[data-theme="modern"] {
         font-size: 13.5px;
     }
 
-    #selection-toolbar .move-window-row:hover:not(:disabled) {
+    #move-to-window-menu .move-window-row:hover:not(:disabled) {
         background: var(--m-accent-soft);
         color: #fff;
     }

@@ -442,6 +442,8 @@ function moveWindowOnBoard(movedId, targetId, after) {
     if (to === -1) return;
     if (after) to++;
     order.splice(to, 0, movedId);
+    if (order.join() === groupData.map(g => g[0] && g[0].windowId).filter(id => id != null).join()) return; // dropped where it was
+    recordMove('move window'); // move-history.js
     windowOrder = order;
     chrome.storage.local.set({ windowOrder });
     const byId = new Map(groupData.map(g => [g[0].windowId, g]));
@@ -695,6 +697,10 @@ function createGroup(items = [], idx, windowId = null, titleText = '-') {
         const screenOrder = Array.from(document.querySelectorAll('.grid-item')).map(el => Number(el.dataset.id));
         tabsToMove.sort((a, b) => screenOrder.indexOf(a.id) - screenOrder.indexOf(b.id));
         const movingIds = new Set(tabsToMove.map(t => t.id));
+        if (windowId != null && tabsToMove.length) {
+            recordMove(tabsToMove.length === 1 ? 'move tab' : `move ${tabsToMove.length} tabs`,
+                [windowId, ...tabsToMove.map(t => t.windowId)]); // move-history.js
+        }
         for (const tab of tabsToMove) {
             removeFromGroupData(tab.id);
         }
@@ -954,7 +960,6 @@ function createGridItem(itemObj) {
         }
         draggedItem = item;
         draggedId = itemObj.id;
-        selectionToolbar.hidden = true; // back after the drop/re-render
         item.classList.add('dragging');
         setTimeout(() => { item.style.display = 'none'; }, 0);
         document.addEventListener('dragover', onDragAnywhere);
@@ -1048,6 +1053,8 @@ outsideOverlay.addEventListener('drop', ev => {
 
 // Move tabs (board items) into a new window, keeping focus on the board's window.
 function moveTabsToNewWindow(tabsToMove) {
+    recordMove(`move ${tabsToMove.length === 1 ? 'tab' : tabsToMove.length + ' tabs'} to a new window`,
+        tabsToMove.map(t => t.windowId)); // move-history.js
     for (const tab of tabsToMove) {
         removeFromGroupData(tab.id);
     }
@@ -1274,14 +1281,16 @@ function syncSelectedClasses() {
 
 document.addEventListener('click', (e) => {
     if (!selectedTabIds.size) return;
-    if (e.target.closest('.child-grid, #selection-toolbar, dialog, .button-container, .new-window-btn')) return;
+    if (e.target.closest('.child-grid, #selection-toolbar, #move-to-window-menu, dialog, .button-container, .new-window-btn')) return;
     clearSelection();
 });
 
 /* Selection toolbar ------------------------------------------------- */
-// With any tab selected, a small toolbar floats above the topmost selected
-// tab: download or save them, force load them, pause their media, move them
-// to another or a new window, or close them all.
+// With any tab selected, a toolbar appears as a row of its own inside the
+// window box of the topmost selected tab, just above that tab's row (pushing
+// the rows below it down, so it never covers a tab or the window's header):
+// the number selected, then download or save them, force load them, pause
+// their media, move them to another or a new window, or close them all.
 // (A tab's own × still closes only that tab, like in the browser.) Delete does
 // the same as the close button and Escape clears the selection.
 
@@ -1346,22 +1355,27 @@ function openMoveToWindowMenu() {
     moveToWindowBtn.setAttribute('aria-expanded', 'true');
 
     // Below the toolbar (above it if there's more room there), kept on screen.
+    // Fixed to the window: the menu is on the page, not in the window box.
     const bar = selectionToolbar.getBoundingClientRect();
     const viewWidth = document.documentElement.clientWidth;
     const below = window.innerHeight - bar.bottom - 12;
     const above = bar.top - 12;
     const up = moveToWindowMenu.scrollHeight > below && above > below;
-    moveToWindowMenu.style.maxHeight = `${Math.max(80, Math.min(480, up ? above : below))}px`;
-    moveToWindowMenu.style.top = up ? 'auto' : 'calc(100% + 6px)';
-    moveToWindowMenu.style.bottom = up ? 'calc(100% + 6px)' : 'auto';
-    const left = Math.max(4, Math.min(bar.left, viewWidth - moveToWindowMenu.offsetWidth - 4));
-    moveToWindowMenu.style.left = `${left - bar.left - selectionToolbar.clientLeft}px`;
+    const maxHeight = Math.max(80, Math.min(480, up ? above : below));
+    moveToWindowMenu.style.maxHeight = `${maxHeight}px`;
+    const height = Math.min(moveToWindowMenu.scrollHeight, maxHeight);
+    moveToWindowMenu.style.top = `${up ? bar.top - 6 - height : bar.bottom + 6}px`;
+    moveToWindowMenu.style.left = `${Math.max(4, Math.min(bar.left, viewWidth - moveToWindowMenu.offsetWidth - 4))}px`;
 }
+// It's fixed to the window, so scrolling would leave it behind.
+window.addEventListener('scroll', () => closeMoveToWindowMenu(), { passive: true });
 
 function moveSelectedToWindow(windowId) {
-    const ids = selectedTabs().map(t => t.id);
+    const tabs = selectedTabs(), ids = tabs.map(t => t.id);
     closeMoveToWindowMenu();
     if (!ids.length) return;
+    recordMove(`move ${ids.length === 1 ? 'tab' : ids.length + ' tabs'} to "${saveNameFor([groupData.find(g => g[0] && g[0].windowId === windowId) || []])}"`,
+        [windowId, ...tabs.map(t => t.windowId)]); // move-history.js
     clearSelection();
     moveTabsToWindow(ids, windowId, -1); // re-syncs the board
 }
@@ -1416,13 +1430,18 @@ pauseSelectedBtn.addEventListener('click', () => {
     pauseMediaTabs(selectedTabs().map(t => t.id));
 });
 
-selectionToolbar.append(selectionCount, downloadSelectedBtn, saveSelectedBtn, forceLoadSelectedBtn, pauseSelectedBtn, moveToWindowBtn, moveSelectedBtn, closeSelectedBtn, moveToWindowMenu);
-// Clicks on the toolbar must not reach the board (which could change the selection).
+selectionToolbar.append(selectionCount, downloadSelectedBtn, saveSelectedBtn, forceLoadSelectedBtn, pauseSelectedBtn, moveToWindowBtn, moveSelectedBtn, closeSelectedBtn);
+// Clicks on the toolbar must not reach its window box or the board (which
+// could change the selection, or start dragging the window).
 selectionToolbar.addEventListener('mousedown', e => {
     e.stopPropagation();
-    if (!moveToWindowBtn.contains(e.target) && !moveToWindowMenu.contains(e.target)) closeMoveToWindowMenu();
+    if (!moveToWindowBtn.contains(e.target)) closeMoveToWindowMenu();
 });
-document.body.appendChild(selectionToolbar);
+for (const type of ['click', 'dblclick']) selectionToolbar.addEventListener(type, e => e.stopPropagation());
+selectionToolbar.draggable = false;
+selectionToolbar.addEventListener('dragstart', e => { e.preventDefault(); e.stopPropagation(); });
+moveToWindowMenu.addEventListener('mousedown', e => e.stopPropagation());
+document.body.append(selectionToolbar, moveToWindowMenu); // the toolbar moves into a box when shown
 
 // Selected tabs that still exist, in on-screen order.
 function selectedTabs() {
@@ -1466,20 +1485,42 @@ function updateSelectionToolbar() {
         closeMoveToWindowMenu();
         return;
     }
-    // Topmost selected tab (leftmost on ties). Tabs in a minimized box are
-    // hidden, so for those the box itself is the anchor.
+    selectionCount.textContent = `${selectedTabIds.size} selected`;
+    placeSelectionToolbar(els);
+    selectionToolbar.hidden = false;
+}
+
+// Put the toolbar in the box of the topmost selected tab (leftmost on ties),
+// before the first tab of that tab's row. Measured with the toolbar taken out,
+// since the row it adds would push its box's tabs down. Tabs in a minimized box
+// are hidden: there the box is the anchor and the toolbar goes under its summary.
+function placeSelectionToolbar(els) {
+    const prevParent = selectionToolbar.parentNode, prevNext = selectionToolbar.nextSibling;
+    selectionToolbar.remove();
     let top = null, topRect = null;
     for (const el of els) {
         const anchor = el.offsetParent ? el : el.closest('.child-grid');
         if (!anchor) continue;
         const r = anchor.getBoundingClientRect();
-        if (!top || r.top < topRect.top || (r.top === topRect.top && r.left < topRect.left)) { top = el; topRect = r; }
+        if (!top || r.top < topRect.top - 1 || (Math.abs(r.top - topRect.top) <= 1 && r.left < topRect.left)) { top = el; topRect = r; }
     }
-    selectionCount.textContent = `${selectedTabIds.size} selected`;
-    selectionToolbar.hidden = false;
-    const h = selectionToolbar.offsetHeight;
-    selectionToolbar.style.left = `${Math.max(4, topRect.left + window.scrollX)}px`;
-    selectionToolbar.style.top = `${Math.max(4, topRect.top + window.scrollY - h - 4)}px`;
+    const group = top && top.closest('.child-grid');
+    let parent = group, before = null;
+    if (group && group.classList.contains('minimized')) {
+        const summary = group.querySelector(':scope > .minimized-summary');
+        before = summary ? summary.nextSibling : group.firstChild;
+    } else if (group) {
+        // First tab in the same row (same top) as the topmost selected tab.
+        const rowTop = top.getBoundingClientRect().top;
+        before = Array.from(group.querySelectorAll(':scope > .grid-item'))
+            .find(el => el.offsetParent && Math.abs(el.getBoundingClientRect().top - rowTop) <= 1) || top;
+    }
+    if (!parent) { // not on the board (shouldn't happen): leave it where it was
+        if (prevParent) prevParent.insertBefore(selectionToolbar, prevNext);
+        return;
+    }
+    parent.insertBefore(selectionToolbar, before);
+    if (selectionToolbar.parentNode !== prevParent || selectionToolbar.nextSibling !== prevNext) closeMoveToWindowMenu();
 }
 
 /* Board keybinds ----------------------------------------------------- */
@@ -1503,6 +1544,8 @@ const KEYBIND_BUTTONS = {
     loadAll: 'force-load-btn',
     unloadAll: 'unload-all-btn',
     pauseAll: 'pause-all-btn',
+    undoMove: 'undo-btn',
+    redoMove: 'redo-btn',
 };
 
 window.addEventListener('keydown', (e) => {
@@ -1511,6 +1554,7 @@ window.addEventListener('keydown', (e) => {
     const t = e.target;
     const typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
     if (typing && !Keybinds.hasCommandModifier(Keybinds.comboFromEvent(e))) return;
+    if (typing && (action === 'undoMove' || action === 'redoMove')) return; // the text box's own undo
     const dialogOpen = !!document.querySelector('dialog[open]');
     if (dialogOpen && action !== 'saveSession') return;
 

@@ -4,6 +4,7 @@
 <head>
     <meta charset="UTF-8" />
     <title>Tab switcher</title>
+    <script src="theme.js"></script>
     <style>
         html, body {
             margin: 0;
@@ -95,6 +96,64 @@
             color: #888;
             font-size: 12px;
             font-family: sans-serif;
+        }
+
+        /* Modern theme (modern.css's palette; the banner is its muted board-tab green) */
+        html[data-theme="modern"] {
+            color-scheme: dark;
+            scrollbar-color: #353b4a transparent;
+
+            & body {
+                background: #151821;
+                color: #e7e9ef;
+                border: 1px solid #353b4a;
+                font-family: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+                -webkit-font-smoothing: antialiased;
+            }
+
+            & #banner {
+                padding: 11px 16px;
+                background: rgba(62, 207, 142, 0.13);
+                color: #b5ecd2;
+                border-bottom: 1px solid rgba(62, 207, 142, 0.3);
+                font-size: 13.5px;
+                font-weight: 600;
+            }
+
+            & #banner .dot {
+                width: 8px;
+                height: 8px;
+                background: #3ecf8e;
+            }
+
+            & #hint {
+                padding: 7px 16px;
+                color: #6b7383;
+                border-bottom-color: #262b36;
+            }
+
+            & #list li {
+                height: 38px;
+                margin-bottom: 2px;
+                border: none;
+                background: transparent;
+                font-family: inherit;
+                font-size: 13.5px;
+            }
+
+            & #list li:hover {
+                background: #1c202b;
+            }
+
+            & #list li.current {
+                background: rgba(123, 140, 255, 0.16);
+                box-shadow: inset 0 0 0 1px #7b8cff;
+            }
+
+            & #list .meta {
+                color: #6b7383;
+                font-family: inherit;
+            }
         }
     </style>
 </head>

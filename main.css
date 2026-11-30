@@ -234,19 +234,20 @@
         }
 
         /* Floats above the topmost selected tab when 2+ tabs are selected. */
+        /* Selection toolbar: a row of its own in a window box, above the row
+           of the topmost selected tab (main.js placeSelectionToolbar). */
         #selection-toolbar {
-            position: absolute;
-            z-index: 50;
+            grid-column: 1 / -1;
             display: flex;
             align-items: center;
             gap: 6px;
-            padding: 4px 6px;
+            padding: 3px 6px;
             background: #1E1E1E;
-            border: 2px solid #666;
-            border-radius: 8px;
-            box-shadow: 0 2px 8px #000a;
+            border: 1px solid #2196F3;
+            border-radius: 6px;
             font-size: 13px;
             color: #ccc;
+            cursor: default;
             user-select: none;
         }
 
@@ -255,13 +256,18 @@
         }
 
         #selection-toolbar .selection-count {
+            margin-right: auto; /* the buttons go to the right */
             padding: 0 4px;
+            color: #ddd;
+            font-weight: bold;
+            white-space: nowrap;
         }
 
         #selection-toolbar button {
             display: flex;
             align-items: center;
             justify-content: center;
+            flex: 0 0 auto;
             width: 24px;
             height: 24px;
             padding: 0;
@@ -291,7 +297,8 @@
 
         /* "Move to window" menu: one line per window. */
         #move-to-window-menu {
-            position: absolute;
+            position: fixed;
+            z-index: 60;
             display: flex;
             flex-direction: column;
             gap: 2px;
@@ -309,8 +316,11 @@
             display: none;
         }
 
-        #selection-toolbar .move-window-row {
+        #move-to-window-menu .move-window-row {
+            display: flex;
+            align-items: center;
             flex: 0 0 auto;
+            cursor: pointer;
             justify-content: flex-start;
             gap: 10px;
             width: 100%;
@@ -324,11 +334,11 @@
             text-align: left;
         }
 
-        #selection-toolbar .move-window-row:hover:not(:disabled) {
+        #move-to-window-menu .move-window-row:hover:not(:disabled) {
             background: #2196F3;
         }
 
-        #selection-toolbar .move-window-row:disabled {
+        #move-to-window-menu .move-window-row:disabled {
             background: none;
             opacity: 0.4;
             cursor: default;
@@ -841,6 +851,21 @@
             outline-offset: 2px;
         }
 
+        /* Icon-only top-bar buttons (Undo / Redo) */
+        .button-container > .icon-state-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 0;
+            padding: 3px 6px;
+        }
+
+        .icon-state-btn svg {
+            width: 16px;
+            height: 16px;
+            fill: currentColor;
+        }
+
         /* Disabled state if needed */
         .state-btn:disabled {
             background-color: #444;
@@ -1301,7 +1326,8 @@
            the search wraps onto a line of its own. */
         .tab-search {
             position: relative;
-            flex: 1 1 200px;
+            flex: 1 1 160px;
+            min-width: 0; /* not the input's preferred width: shrink before wrapping */
             display: flex;
             align-items: center;
             justify-content: flex-end;

@@ -19,6 +19,8 @@
     <button id="add-btn" class="state-btn" data-hint="Open a JSON file's windows alongside the current ones">Add JSON</button>
     <input type="file" id="upload-file-input" accept=".json" />
     <input type="file" id="add-file-input" accept=".json" />
+    <button id="undo-btn" class="state-btn icon-state-btn" aria-label="Undo move" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.5 8c-2.65 0-5.05.99-6.9 2.6L2 7v9h9l-3.62-3.62c1.39-1.16 3.16-1.88 5.12-1.88 3.54 0 6.55 2.31 7.6 5.5l2.37-.78C21.08 11.03 17.15 8 12.5 8z"/></svg></button>
+    <button id="redo-btn" class="state-btn icon-state-btn" aria-label="Redo move" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.4 10.6C16.55 8.99 14.15 8 11.5 8c-4.65 0-8.58 3.03-9.96 7.22L3.9 16c1.05-3.19 4.05-5.5 7.6-5.5 1.95 0 3.73.72 5.12 1.88L13 16h9V7l-3.6 3.6z"/></svg></button>
     <button id="minimize-all-btn" class="state-btn" data-hint="Minimize every window box on the board (or expand them all if they're all minimized). The browser windows aren't affected.">Minimize all</button>
     <button id="force-load-btn" class="state-btn" data-hint="Load every unloaded tab in the background, a few at a time. Videos are paused and a screenshot is taken.">Load all tabs</button>
     <button id="unload-all-btn" class="state-btn" data-hint="Unload every loaded tab to free memory. Tabs stay open and reload when you open them. Active tabs, tabs playing audio and browser pages are skipped.">Unload all tabs</button>
@@ -121,6 +123,7 @@
     <script src="keybinds-core.js"></script>
     <script src="main.js"></script>
     <script src="tab-search.js"></script>
+    <script src="move-history.js"></script>
     <script src="saves.js"></script>
     <script src="unsaved.js"></script>
     <script src="hints.js"></script>

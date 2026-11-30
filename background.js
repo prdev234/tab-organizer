@@ -304,8 +304,8 @@ chrome.storage.onChanged.addListener((changes, area) => {
 // move the highlight (Left/Down = older, Right/Up = newer), Enter switches,
 // Esc cancels. Only the tab switched to moves to the front of the list.
 
-const MRU_LIMIT = 200;
-const SWITCHER_MAX_ITEMS = 15;
+const MRU_LIMIT = 1000;          // tabs remembered
+const SWITCHER_MAX_ITEMS = 1000; // tabs listed in the switcher (it scrolls)
 
 let mru = [];
 let switcher = null; // see "the switcher" below
@@ -372,7 +372,7 @@ async function recordActivation(tab) {
 // chrome://, extension or favicon-service images, so icons are fetched here
 // and passed along as data: URLs. Cached by page URL.
 const iconCache = new Map(); // url -> data URL
-const ICON_CACHE_LIMIT = 300;
+const ICON_CACHE_LIMIT = 1000; // as many as the switcher lists
 
 async function blobToDataUrl(blob) {
   const bytes = new Uint8Array(await blob.arrayBuffer());
@@ -394,19 +394,25 @@ async function loadIcon(url) {
   return dataUrl;
 }
 
-// Fetch icons the cache doesn't have yet and send them to the open switcher.
+// Fetch icons the cache doesn't have yet and send them to the open switcher,
+// a batch at a time from the top of the list, so the rows in view get theirs
+// first (the list can be up to SWITCHER_MAX_ITEMS long).
+const ICON_BATCH = 40;
 async function fillMissingIcons(s) {
   const missing = s.items.filter(item => !item.icon && item.url);
-  if (!missing.length) return;
-  const icons = {};
-  await Promise.all(missing.map(async item => {
-    try { icons[item.id] = item.icon = await loadIcon(item.url); } catch (e) { /* no icon */ }
-  }));
-  if (switcher !== s || !Object.keys(icons).length) return;
-  const { tabId, frameId } = switcherTabTarget(s);
-  if (tabId == null) return;
-  const opts = frameId != null ? { frameId } : undefined;
-  chrome.tabs.sendMessage(tabId, { type: "switcher_icons", icons }, opts).catch(() => { });
+  for (let i = 0; i < missing.length; i += ICON_BATCH) {
+    if (switcher !== s) return; // closed
+    const icons = {};
+    await Promise.all(missing.slice(i, i + ICON_BATCH).map(async item => {
+      try { icons[item.id] = item.icon = await loadIcon(item.url); } catch (e) { /* no icon */ }
+    }));
+    if (switcher !== s) return;
+    if (!Object.keys(icons).length) continue;
+    const { tabId, frameId } = switcherTabTarget(s);
+    if (tabId == null) return;
+    const opts = frameId != null ? { frameId } : undefined;
+    chrome.tabs.sendMessage(tabId, { type: "switcher_icons", icons }, opts).catch(() => { });
+  }
 }
 
 function tabToItem(tab) {

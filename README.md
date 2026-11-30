@@ -52,6 +52,8 @@ You can always navigate back to it by clicking the icon on the toolbar at the to
 - Use the arrow keys to move the highlight (Left/Down = older, Right/Up = newer). You can let go of Alt+Shift.
 - Press **Enter** to switch to the highlighted tab, or click a row. Esc or clicking outside the list cancels.
 - Only the tab you actually switch to moves to the front of the list.
+- It remembers your last 1000 tabs and lists all of them that are still open (the list scrolls).
+- It follows **Settings > theme** (classic or modern), like the board.
 - On pages extensions aren't allowed to draw on (chrome:// pages, the web store, the new tab page, PDFs), or while you're typing in the address bar, the list opens in a small separate window instead and works the same way. (There, only Alt+Shift+Q and Alt+Shift+Left/Right open it.)
 
 "view history in app" checkbox: when checked, switching activates the tab inside its window but keeps you where you were (e.g. on the board, so you can watch the highlight move). When unchecked, the tab's window comes to the front.
@@ -96,7 +98,7 @@ You can rearrange tabs within a box and it will also change the order of the tab
 
 Clicking a window box's empty space (around or between its tabs) selects all of its tabs, and Ctrl+click / Shift+click work the same way as on tabs: Ctrl+click adds the window's tabs (or removes them if they're all selected already), Shift+click selects everything from the last tab you clicked through that window. Dragging the box still moves the window. Clicking empty board space outside every window clears the selection.
 
-Whenever a tab is selected, a small toolbar appears above the selection:
+Whenever a tab is selected, a toolbar appears as a row of its own in the window box of the topmost selected tab, just above that tab's row (the rows below move down to make room), so it never covers a tab or a window's header. It shows how many tabs are selected, and these buttons:
 
 - **Download** / **Save internally**: saves just the selected tabs, the same way as a window's own buttons. Each tab is saved in the window it's in now, with that window's title. To save them together as one window, move them to a new window first.
 - **Move to another window**: opens a list of the windows, one per line, with each window's title (or its first tab's title, in italics, if it has none) and the same tab icons and count as a minimized box. Clicking one moves the selected tabs to the end of that window. Esc or a click elsewhere closes the list; Esc keeps the selection.
@@ -106,6 +108,14 @@ Whenever a tab is selected, a small toolbar appears above the selection:
 You can drag a tab between windows by moving them to a different box
 
 If you drag a tab outside of all the boxes, it will open that tab in a new window. It will not focus to that window, but of course you can right click on it to get immediately to the new window and its first tab.
+
+### Undo and redo
+
+The ↶ / ↷ buttons in the top bar (Ctrl+Z, and Ctrl+Y or Ctrl+Shift+Z; changeable on the keybinds page) undo and redo moves made on the board: dragging tabs within or between windows or out to a new window, dragging window boxes into a new order, and the selection toolbar's **Move to another window** / **Move to a new window**. Hovering a button says which move it will undo or redo. While you're typing in a text box, Ctrl+Z undoes your typing instead.
+
+- Undo puts the moved tabs back in their windows in their old order, and the window boxes back in their old order. Tabs closed since are skipped; tabs opened since stay, after the restored ones.
+- If a window has closed since (for example, you moved its last tab out), undo opens it again with its board title.
+- The history keeps the last 100 moves while the board is open. Closing tabs, and moves made in the browser's own tab strip, aren't recorded.
 
 ## Searching tabs
 
