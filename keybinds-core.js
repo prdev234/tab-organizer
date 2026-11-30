@@ -23,7 +23,7 @@ globalThis.Keybinds = globalThis.Keybinds || (() => {
     // page and the board (must have Ctrl or Alt, so typing is never taken
     // over); "switcher" = while the tab switcher is open (it captures all keys).
     const ACTIONS = [
-        { id: 'saveSession', scope: 'board', group: 'Board', label: 'Save session internally', defaults: ['Ctrl+S', 'Meta+S'] },
+        { id: 'saveSession', scope: 'board', group: 'Board', label: "Save session (over the board's save, or choose a name)", defaults: ['Ctrl+S', 'Meta+S'] },
         { id: 'closeSelected', scope: 'board', group: 'Board', label: 'Close selected tabs', defaults: ['Delete'] },
         { id: 'clearSelection', scope: 'board', group: 'Board', label: 'Clear selection', defaults: ['Escape'] },
         { id: 'minimizeAll', scope: 'board', group: 'Board', label: 'Minimize / expand all windows', defaults: [] },

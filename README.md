@@ -64,7 +64,7 @@ Note for Windows: `Alt+Shift` is also Windows' default shortcut for changing key
 
 **Settings > Keybinds…** opens a page listing every keyboard shortcut. Click **Add key** next to an action and press the combination you want; click × on a key to remove it, **Reset** to go back to an action's default, or **Reset all to defaults**. Changes are saved straight away and apply everywhere, including pages that are already open, and an action can have more than one key.
 
-- **Board**: save (Ctrl+S), close selected tabs (Delete), clear selection (Esc), plus Minimize all, Load all tabs, Unload all tabs and Pause all media, which have no key until you give them one. Keys without Ctrl/Alt are ignored while you type in a text box.
+- **Board**: save (Ctrl+S: over the board's save, or the Save dialog), undo / redo moves (Ctrl+Z, Ctrl+Y / Ctrl+Shift+Z), close selected tabs (Delete), clear selection (Esc), plus Minimize all, Load all tabs, Unload all tabs and Pause all media, which have no key until you give them one. Keys without Ctrl/Alt are ignored while you type in a text box.
 - **Any page**: opening the tab switcher (Alt+Shift+Up/Down). These must include Ctrl or Alt, so typing on web pages is never taken over.
 - **Tab switcher**: moving (arrows), switching (Enter) and cancelling (Esc) while it's open.
 - The page warns when a key is used by two actions that can clash, or by a browser shortcut (the browser shortcut wins).
@@ -139,18 +139,20 @@ Trie, Exact and One mistake are on to start with. The methods are the same as th
 
 ## Themes
 
-**Settings > theme** switches between **classic** (the original look) and **modern** (slate cards, the system font, rounder corners and an indigo accent; window titles sit inside their box's header, and the window's buttons fade in beside them). The keybinds page follows the same theme, and the choice is remembered.
+**Settings > theme** switches between **modern** (the default: slate cards, the system font, rounder corners and an indigo accent; window titles sit inside their box's header, and the window's buttons fade in beside them) and **classic** (the original look). The keybinds page follows the same theme, and the choice is remembered.
 
 ## Saving and loading
 
 There are two kinds of save states: **internal** and **JSON file**. Both save every window, its tabs and its title.
 
-- **Save (Internal)** / `Ctrl+S`: saves the whole session in the browser's extension storage, using a dialog that works like a normal "Save As" window:
+- **Save (Internal)**: saves the whole session in the browser's extension storage, using a dialog that works like a normal "Save As" window:
   - Browse folders (click to open, use the path at the top to go back), search, or click **New folder** to make one where you are.
   - Type a name and press **Save**. If that name already exists in the folder, it's highlighted as you type, and Save asks whether to replace it.
   - Click an existing save to reuse its name; double-click it to save over it straight away (after confirming).
-  - Ctrl+S / Save (Internal) opens on your last whole-session save (in its folder, pre-selected), so saving over it again is one step. Saving a single window doesn't change which save that is, and autosaves never count. If you haven't saved a session yet, a dated default name is filled in, in the folder you last saved to.
-  - A window's own save button (and the selection toolbar's) always starts with that window's name: its title, or the first tab's title if it has none.
+  - It opens on the board's save (see **Unsaved changes** below), or else your last whole-session save, in its folder and pre-selected, so saving over it again is one step. Saving a single window doesn't change which save that is, and autosaves never count. If you haven't saved a session yet, a dated default name is filled in, in the folder you last saved to.
+- **`Ctrl+S`**: once the board belongs to an internal save, saves straight over it without the dialog ("Saved to …" shows next to the heading). Otherwise (never saved, saved as a JSON file, or that save was deleted) it opens the Save (Internal) dialog.
+  - A window's own save button (and the selection toolbar's) starts at that window's own save if it has one (in its folder, pre-selected, even if its name differs from the window's title), or else with that window's name: its title, or the first tab's title if it has none.
+  - Each save lists its windows' titles under its date when they differ from the save's name (e.g. a window "Research" saved as "Thesis"), in both the Save and Load dialogs.
 - **Save window internally** (the disk icon in each window box's button row): saves just that window the same way, as a one-window session.
 - **autosave** checkbox: saves your session automatically about 10 seconds after tabs or windows change, into its own slot (it never touches your named saves). When the browser starts, the last autosave is kept as "Autosave from previous browser session", so a fresh empty session can't overwrite it.
 - **Load (Internal)**: browse your internal saves.
@@ -165,7 +167,11 @@ There are two kinds of save states: **internal** and **JSON file**. Both save ev
 - **Upload JSON**: replaces your open tabs with the windows in a saved file.
 - **Add JSON**: opens the windows from a saved file alongside the tabs you already have.
 
-**Unsaved windows**: a window box shows a small `*` in its top right corner when it isn't saved: it was never saved, or its tabs (added, closed, moved, reordered or navigated) or its title have changed since. Saving it internally, downloading it as JSON (on its own, with the whole board, or all of its tabs from the selection toolbar) or loading it from a save clears the mark; undoing the change clears it too. Saving only some of its tabs and autosaves don't count. The mark survives a browser restart along with the window's title.
+**Unsaved changes**:
+
+- **The board**: next to the "Reflection Board" heading is the name of the save the board belongs to, or *Not saved*. The board belongs to a save after you save the whole session (Save (Internal), Ctrl+S, Save JSON) or load one in place of your tabs (Load, Upload JSON). Once the board differs from that save, a dot appears (a `*` in the classic theme). It counts as different when a window's title or tabs (added, closed, moved, reordered or navigated) change, a window is opened or closed, or the windows are put in a different order; minimizing doesn't count. Hovering the name says what changed ("1 window changed, 1 new window") and outlines the windows that differ. Undoing the change clears the dot. Overwriting the save from elsewhere (e.g. saving a window over it) compares the board with its new content; deleting it makes the board *Not saved*.
+- **Windows**: each window tracks only its own save, independent of the board's. A window has one once it's saved by itself (its own save or download button, or the selection toolbar with all of its tabs selected) or added from a save (Add, Add JSON). Until then, and whenever it differs from that save, a grey dot shows right of its title (a `*` next to its title box in classic). Hovering the dot says which. Saving the whole session doesn't affect window dots, and saving only some of a window's tabs or autosaves don't count.
+- Both survive a browser restart (a window's along with its title).
 
 When loading, the saved windows are created first and only then are your old tabs closed, so a bad file won't wipe your session. Restored tabs are created unloaded: they appear immediately but each page only loads when you first open it.
 

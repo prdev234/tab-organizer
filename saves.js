@@ -125,6 +125,18 @@ function describeSave(save) {
     return `${when} · ${w} window${w === 1 ? '' : 's'}, ${countTabs(save.windows)} tab(s)`;
 }
 
+// The window titles in a save, for its row in the dialogs: a save's name can
+// differ from its windows' titles (e.g. a window "Research" saved as "Thesis").
+// Nothing when its only window is titled like the save itself.
+const MAX_LISTED_TITLES = 5;
+function describeSaveTitles(save) {
+    const titles = (save.windows || []).map(w => (w.title || '').trim()).filter(t => t && t !== '-' && t !== '_');
+    if (!titles.length || (titles.length === 1 && (save.windows || []).length === 1 && titles[0] === save.name)) return '';
+    const shown = titles.slice(0, MAX_LISTED_TITLES).join(' · ');
+    const more = titles.length > MAX_LISTED_TITLES ? ` · +${titles.length - MAX_LISTED_TITLES} more` : '';
+    return `${titles.length === 1 && (save.windows || []).length === 1 ? 'Window' : 'Windows'}: ${shown}${more}`;
+}
+
 function folderDisplay(folder) {
     return folder === AUTOSAVE_FOLDER ? 'Autosaves' : (folder || '/');
 }
@@ -464,6 +476,14 @@ function saveRow(b, save, { showFolder = false, matchNote = '' } = {}) {
     meta.className = 'load-slot-meta';
     meta.textContent = (showFolder ? `📁 ${folderDisplay(save.folder)} · ` : '') + describeSave(save);
     info.append(name, meta);
+    const windowTitles = describeSaveTitles(save);
+    if (windowTitles) {
+        const t = document.createElement('div');
+        t.className = 'load-slot-titles';
+        t.textContent = windowTitles;
+        t.title = windowTitles;
+        info.appendChild(t);
+    }
     if (matchNote) {
         const note = document.createElement('div');
         note.className = 'load-slot-match';
@@ -625,6 +645,9 @@ async function openLoadDialog() {
 //       the dated default name in the folder you last saved to.
 //   "window" (a window's save button, the selection toolbar): always the
 //       window's own name (defaultName), in the folder you last saved to.
+//   Either way, something already saved starts at its save: the board's own
+//   save for a session (unsaved.js boardLink), the window's own save for a
+//   whole window (savedWindows), in its folder and pre-selected.
 // Autosaves aren't in store.saves, so they are never used.
 
 const saveDialogState = { windows: null, defaultName: '', kind: 'window' };
@@ -692,7 +715,19 @@ async function openSaveDialog(windows, defaultName, { kind = 'window' } = {}) {
     const store = await readSavesStore();
     const lastSaved = store.saves.find(s => s.id === store.lastSavedId) || null;
     const lastFolder = lastSaved ? lastSaved.folder : (store.folders.includes(lastSaveFolder) ? lastSaveFolder : '');
-    const sessionSave = kind === 'session' ? lastSessionSave(store) : null;
+    // Already saved: start at that save (unsaved.js links). A session: the
+    // board's save, else the last session save. One whole window: its own save.
+    const byId = id => (id && store.saves.find(s => s.id === id)) || null;
+    let knownSave = null;
+    if (kind === 'session') {
+        knownSave = byId(boardLink && boardLink.saveId) || lastSessionSave(store);
+    } else if (windows.length === 1) {
+        const w = windows[0];
+        const live = (groupData || []).find(g => g[0] && g[0].windowId === w.windowId);
+        const whole = live && live.filter(t => !isBoardTab(t)).length === (w.tabs || []).filter(t => !isBoardTab(t)).length;
+        const link = savedWindows[w.windowId];
+        if (whole && link) knownSave = byId(link.saveId);
+    }
 
     saveDialogState.windows = windows;
     saveDialogState.defaultName = defaultName || '';
@@ -704,8 +739,8 @@ async function openSaveDialog(windows, defaultName, { kind = 'window' } = {}) {
 
     // A matching name pre-selects that save (updateSaveDialog).
     const nameInput = document.getElementById('save-name');
-    nameInput.value = sessionSave ? sessionSave.name : saveDialogState.defaultName;
-    const startFolder = sessionSave ? sessionSave.folder : lastFolder;
+    nameInput.value = knownSave ? knownSave.name : saveDialogState.defaultName;
+    const startFolder = knownSave ? knownSave.folder : lastFolder;
 
     const dialog = document.getElementById('save-dialog');
     dialog.showModal();
@@ -740,7 +775,10 @@ async function submitSaveDialog() {
     store.lastSavedId = savedId;
     if (saveDialogState.kind === 'session') store.lastSessionSaveId = savedId;
     await writeSavesStore(store);
-    markWindowsSaved(windows); // unsaved.js
+    // The board now belongs to this save, or the windows saved on their own do (unsaved.js).
+    const saved = store.saves.find(s => s.id === savedId);
+    if (saveDialogState.kind === 'session') await linkBoard(saveSource(saved));
+    else linkSavedWindows(windows, saveSource(saved));
     chrome.storage.local.remove('lastSaveAction').catch(() => { }); // no longer used
     lastSaveFolder = folder;
     saveDialogState.windows = null;
@@ -752,11 +790,29 @@ async function submitSaveDialog() {
 async function loadSave(save, replace) {
     document.getElementById('load-dialog').close();
     try {
-        await restoreState(save.windows, { replace });
+        await restoreState(save.windows, { replace, source: saveSource(save) });
     } catch (err) {
         console.error(err);
         alert(`Could not load "${save.name}": ${err.message}`);
     }
+}
+
+// Ctrl+S: save the board straight over the internal save it belongs to
+// (unsaved.js boardLink). Without one (never saved, saved as a JSON file, or
+// that save was deleted), opens the save dialog instead.
+async function quickSaveSession() {
+    if (document.querySelector('dialog[open]')) return;
+    const store = await readSavesStore();
+    const save = boardLink && boardLink.saveId && store.saves.find(s => s.id === boardLink.saveId);
+    if (!save) return saveSessionInternal();
+    const windows = serializeGroups(groupData || []);
+    if (!windows.length) return;
+    save.windows = windows;
+    save.at = Date.now();
+    store.lastSavedId = store.lastSessionSaveId = save.id;
+    await writeSavesStore(store);
+    await linkBoard(saveSource(save));
+    flashHint(`Saved to "${save.name}"`); // hints.js
 }
 
 function exportSave(save) {

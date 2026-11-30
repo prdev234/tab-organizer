@@ -17,11 +17,11 @@
     const BOARD_GREEN = 'green'; // same colour as the board's own tile
 
     // Theme (Settings > theme), shared by theme.js through chrome.storage.local.
-    let theme = 'classic';
+    let theme = 'modern'; // the default (theme.js)
     try {
         chrome.storage.local.get('theme', (r) => { if (r && r.theme) theme = r.theme; });
         chrome.storage.onChanged.addListener((changes, area) => {
-            if (area === 'local' && changes.theme) theme = changes.theme.newValue || 'classic';
+            if (area === 'local' && changes.theme) theme = changes.theme.newValue || 'modern';
         });
     } catch (e) { /* extension reloaded */ }
 

@@ -244,7 +244,8 @@ let restoreInProgress = false;
 
 // Recreate the saved windows. With replace=true, every existing tab except the
 // board is closed, but only after the saved windows have been created.
-async function restoreState(saved, { replace = false } = {}) {
+// source: what is being restored, for the unsaved marks ({ saveId?, name, at? }; unsaved.js).
+async function restoreState(saved, { replace = false, source = { name: '' } } = {}) {
     if (restoreInProgress) {
         alert('A restore is already in progress.');
         return;
@@ -298,8 +299,8 @@ async function restoreState(saved, { replace = false } = {}) {
     } finally {
         restoreInProgress = false;
         chrome.storage.session.remove('restoreBusyUntil');
-        // Windows loaded from a save start out saved (unsaved.js).
-        if (createdWindowIds.length) await markLiveWindowsSaved(createdWindowIds);
+        // Loaded: the board (Load) or the new windows (Add) start out saved (unsaved.js).
+        if (createdWindowIds.length) await linkRestoredWindows(createdWindowIds, { replace, source }).catch(e => console.warn(e));
         syncGroupDataFromBrowser();
     }
 
@@ -311,8 +312,11 @@ async function restoreState(saved, { replace = false } = {}) {
 
 function downloadStateAsFile(groups = groupData) {
     const windows = serializeGroups(groups);
-    downloadJson(windows, 'tab_layout.json');
-    markWindowsSaved(windows); // unsaved.js
+    const filename = 'tab_layout.json';
+    downloadJson(windows, filename);
+    // The whole board, or windows on their own (unsaved.js).
+    if (groups === groupData) linkBoard({ name: filename });
+    else linkSavedWindows(windows, { name: filename });
 }
 
 // Download a saved layout (or any data) as a .json file.
@@ -333,7 +337,7 @@ function uploadStateFromFile(file, append = false) {
     reader.onload = async (e) => {
         try {
             const saved = JSON.parse(e.target.result);
-            await restoreState(saved, { replace: !append });
+            await restoreState(saved, { replace: !append, source: { name: file.name } });
         } catch (err) {
             console.error(err);
             alert(`Could not load "${file.name}": ${err.message}`);
@@ -1535,11 +1539,11 @@ Keybinds.watch((map) => {
     // Hints that name a key (tab hints read boardKeybinds directly, hints.js).
     const save = Keybinds.describe(map, 'saveSession', '');
     document.getElementById('internal-save-btn').dataset.hint =
-        'Save every window as an internal save' + (save ? ` (${save})` : '');
+        'Save every window as an internal save, choosing its name and folder' +
+        (save ? ` (${save} saves straight over the board's save, once it has one)` : '');
 });
 const BOARD_KEYBIND_IDS = Keybinds.idsFor('board');
 const KEYBIND_BUTTONS = {
-    saveSession: 'internal-save-btn',
     minimizeAll: 'minimize-all-btn',
     loadAll: 'force-load-btn',
     unloadAll: 'unload-all-btn',
@@ -1558,7 +1562,10 @@ window.addEventListener('keydown', (e) => {
     const dialogOpen = !!document.querySelector('dialog[open]');
     if (dialogOpen && action !== 'saveSession') return;
 
-    if (action === 'closeSelected') {
+    if (action === 'saveSession') {
+        e.preventDefault();
+        if (!dialogOpen) quickSaveSession(); // saves.js: over the board's save, else the dialog
+    } else if (action === 'closeSelected') {
         if (!selectedTabIds.size) return;
         e.preventDefault();
         closeSelectedTabs();
@@ -1684,8 +1691,8 @@ function renderBoard() {
 
     boardItems.push(newWindowBtn);
     updateMinimizeAllButton();
-    updateUnsavedMarks(); // unsaved.js
     layoutBoard();
+    updateUnsavedMarks(); // unsaved.js (after layoutBoard: it marks the boxes on the page)
     applyPendingFocus();
     highlightActiveTab()
     if (typeof tabSearch !== 'undefined') tabSearch.refresh(); // open results follow the tabs

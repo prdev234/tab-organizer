@@ -49,6 +49,15 @@ function clearHint() {
     hintLine.classList.remove('visible');
 }
 
+// Show a short message in the hint line (e.g. "Saved to …"), hints on or off.
+function flashHint(text) {
+    hintTarget = null;
+    hintLine.textContent = text;
+    hintLine.classList.add('visible');
+    clearTimeout(hintClearTimer);
+    hintClearTimer = setTimeout(clearHint, Math.max(hintPersistMs, 2500));
+}
+
 document.addEventListener('mouseover', (e) => {
     if (!hintsEnabled) return;
     const hint = hintFor(e.target);

@@ -137,6 +137,45 @@
             padding-right: 24px;
         }
 
+        /* The board's save (unsaved.js): its name, with a * once changed. */
+        #board-save-status {
+            flex: 0 1 auto;
+            min-width: 0;
+            max-width: 30%;
+            padding-bottom: 6px;
+            overflow: hidden;
+            white-space: nowrap;
+            text-overflow: ellipsis;
+            color: #888;
+            font-size: 13px;
+            cursor: default;
+        }
+
+        #board-save-status .bss-dot {
+            display: none; /* the modern theme's dot */
+        }
+
+        #board-save-status[hidden] {
+            display: none;
+        }
+
+        #board-save-status.none {
+            font-style: italic;
+        }
+
+        #board-save-status.dirty::after,
+        #board-save-status.none::after {
+            content: ' *';
+            color: #bbb;
+            font-weight: bold;
+        }
+
+        /* Hovering the status: the windows that differ from the save. */
+        .child-grid.changed-since-save {
+            border-color: #d9a441;
+            border-style: dashed;
+        }
+
         #hint-line {
             flex: 1 1 0;
             min-width: 0;
@@ -494,18 +533,29 @@
             display: flex;
         }
 
-        /* Not saved since its last change (unsaved.js): a small * in the top
-           right corner. The window bar covers it while hovered. */
-        .child-grid.unsaved::after {
-            content: '*';
+        /* Not saved (unsaved.js): a * just right of the window's title box,
+           on the box's top edge (unsaved.js sets its left). */
+        .window-unsaved-dot {
             position: absolute;
-            top: 3px;
-            right: 7px;
-            color: #888;
-            font-size: 15px;
+            top: 0;
+            z-index: 20;
+            transform: translateY(-55%);
+            padding: 0 3px;
+            background: #111;
+            color: #999;
+            font-size: 16px;
             font-weight: bold;
             line-height: 1;
-            pointer-events: none;
+            cursor: default;
+        }
+
+        .window-unsaved-dot::before {
+            content: '*';
+        }
+
+        .child-grid.minimized > .window-unsaved-dot,
+        .child-grid:hover > .window-unsaved-dot {
+            background: inherit;
         }
 
         .group-delete-btn {
@@ -1046,6 +1096,17 @@
             color: #aaa;
             font-size: 13px;
             margin-top: 2px;
+        }
+
+        /* The windows' titles, when they differ from the save's name. */
+        .load-slot-titles {
+            margin-top: 2px;
+            overflow: hidden;
+            color: #888;
+            font-size: 12px;
+            font-style: italic;
+            white-space: nowrap;
+            text-overflow: ellipsis;
         }
 
         .load-dialog-actions {

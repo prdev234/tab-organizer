@@ -6,7 +6,7 @@
 // chrome.storage.local, for the tab switcher overlay that runs inside web pages
 // (switcher-overlay.js), which can't read the extension's localStorage.
 const THEMES = ['classic', 'modern'];
-const DEFAULT_THEME = 'classic';
+const DEFAULT_THEME = 'modern';
 
 function savedTheme() {
     const t = localStorage.getItem('theme');

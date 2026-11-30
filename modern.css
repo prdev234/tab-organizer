@@ -32,6 +32,7 @@ html[data-theme="modern"] {
     --m-ok-soft: rgba(62, 207, 142, 0.16);
     --m-warn: #f5a524;
     --m-warn-soft: rgba(245, 165, 36, 0.16);
+    --m-unsaved: var(--m-line-2);                 /* unsaved dots: the box border grey */
     --m-violet-soft: rgba(180, 92, 255, 0.18);
     --m-font: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
     --m-shadow-pop: 0 18px 48px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.3);
@@ -132,6 +133,50 @@ html[data-theme="modern"] {
     }
 
     /* Hint line -------------------------------------------------------- */
+    /* The board's save: a quiet name, with the amber unsaved dot before it once changed. */
+    #board-save-status {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding-bottom: 5px;
+        color: var(--m-faint);
+        font-size: 12.5px;
+        font-weight: 550;
+    }
+
+    #board-save-status.dirty::after,
+    #board-save-status.none::after {
+        content: none;
+    }
+
+    .bss-dot {
+        display: none;
+        flex: 0 0 auto;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--m-unsaved);
+    }
+
+    #board-save-status.dirty,
+    #board-save-status.none {
+        color: var(--m-muted);
+
+        & .bss-dot {
+            display: block;
+        }
+    }
+
+    #board-save-status .bss-name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .child-grid.changed-since-save {
+        border-color: var(--m-muted);
+        border-style: dashed;
+    }
+
     #hint-line {
         color: var(--m-muted);
         border-width: 1px;
@@ -282,21 +327,24 @@ html[data-theme="modern"] {
     .plus-tab-btn:hover { background: var(--m-accent-soft); color: var(--m-accent); }
     .group-delete-btn:hover { background: var(--m-danger-soft); color: var(--m-danger); }
 
-    /* Unsaved: a small amber dot in the header (hidden behind the buttons). */
-    .child-grid.unsaved::after {
-        content: '';
-        top: 21px;
-        right: 16px;
-        width: 7px;
-        height: 7px;
+    /* Unsaved: a small muted amber dot right after the title's text. */
+    .window-unsaved-dot {
+        top: 20px;
+        transform: none;
+        width: 6px;
+        height: 6px;
+        padding: 0;
         border-radius: 50%;
-        background: var(--m-warn);
-        box-shadow: 0 0 0 3px var(--m-warn-soft);
-        transition: opacity 0.15s ease;
+        background: var(--m-unsaved);
+
+        &::before {
+            content: none;
+        }
     }
 
-    .child-grid.unsaved:hover::after {
-        opacity: 0;
+    .child-grid.minimized > .window-unsaved-dot,
+    .child-grid:hover > .window-unsaved-dot {
+        background: var(--m-unsaved);
     }
 
     .minimized-summary {
@@ -589,6 +637,11 @@ html[data-theme="modern"] {
 
     .load-slot {
         border-top-color: var(--m-line);
+    }
+
+    .load-slot-titles {
+        color: var(--m-faint);
+        font-style: normal;
     }
 
     .load-slot-meta,
