@@ -43,8 +43,29 @@ async function openOrFocusBoard() {
   } else {
     // A new board picks this up on startup.
     if (focusWindowId != null) await chrome.storage.session.set({ boardFocusWindow: { id: focusWindowId, at: Date.now() } });
-    await chrome.tabs.create({ url: APP_URL });
+    await createBoardInItsHome();
   }
+}
+
+// Open a new board where the last one was (boardHome, kept with the title
+// snapshot): in a window of its own if it had one, else back in its window at
+// its old position, if that window is still open. Otherwise in the current window.
+async function createBoardInItsHome() {
+  const { boardHome } = await chrome.storage.local.get("boardHome");
+  try {
+    if (boardHome && boardHome.alone) {
+      await chrome.windows.create({ url: APP_URL, focused: true });
+      return;
+    }
+    if (boardHome && boardHome.windowId != null) {
+      const win = await chrome.windows.get(boardHome.windowId, { populate: true });
+      const index = Math.min(boardHome.index ?? win.tabs.length, win.tabs.length);
+      await chrome.tabs.create({ windowId: win.id, index, url: APP_URL, active: true });
+      await chrome.windows.update(win.id, { focused: true });
+      return;
+    }
+  } catch (e) { /* that window is gone */ }
+  await chrome.tabs.create({ url: APP_URL });
 }
 
 chrome.action.onClicked.addListener(() => { openOrFocusBoard(); });
@@ -158,6 +179,22 @@ chrome.runtime.onMessage.addListener((message) => {
 // events until every entry is matched or TITLE_MATCH_WINDOW_MS has passed.
 // While matching is pending (`titleMatch` in session storage) the snapshot is
 // not rewritten, so the old one isn't replaced by the half-restored session.
+//
+// The id-keyed maps (titles, minimized boxes, saved-window links, board order)
+// are cleared at startup: they belong to the last session's windows. Chrome
+// normally never reuses a window id, but after a crash it can (the id counter
+// it keeps on disk may not have been written), and a restored window that got
+// an old id would inherit that window's title, e.g. two boxes named the same.
+// The snapshot holds everything needed to give the restored windows theirs.
+//
+// The board's own place: `boardHome` = { alone, entry, index, windowId }, kept
+// with the snapshot: whether the board tab had a window to itself, else which
+// snapshot entry (window) it was in and at which position. windowId is that
+// window's id in this session (null right after a restart until matched).
+// After a restart, a board tab that comes back alone in a window although it
+// wasn't alone before is moved back into its window once that window is
+// matched. And when the toolbar button has to open a new board, it opens it
+// there (or in a window of its own, if it had one).
 
 const TITLE_SNAPSHOT_DELAY_MS = 2000;
 const TITLE_MATCH_WINDOW_MS = 60000;
@@ -179,7 +216,8 @@ async function runTitleWork() {
   titleWorkTimer = null;
   const { titleMatch } = await chrome.storage.session.get("titleMatch");
   if (titleMatch) {
-    if (Date.now() < titleMatch.until && titleMatch.entries.length) {
+    const boardPending = titleMatch.boardHome && !titleMatch.boardHome.alone && !titleMatch.boardHome.placed;
+    if (Date.now() < titleMatch.until && (titleMatch.entries.length || boardPending)) {
       await matchRestoredWindows(titleMatch);
       return;
     }
@@ -194,10 +232,35 @@ async function writeTitleSnapshot() {
   const windows = await chrome.windows.getAll({ populate: true, windowTypes: ["normal"] });
   const rank = id => { const i = windowOrder.indexOf(id); return i === -1 ? Infinity : i; };
   windows.sort((a, b) => rank(a.id) - rank(b.id));
-  const titleSnapshot = windows
-    .map(w => ({ title: titles[w.id] || "", minimized: !!minimizedWindows[w.id], savedSig: savedWindows[w.id] || null, urls: windowUrls(w) }))
-    .filter(e => e.urls.length);
-  await chrome.storage.local.set({ titleSnapshot });
+  const real = windows.filter(w => windowUrls(w).length);
+  const titleSnapshot = real
+    .map(w => ({ title: titles[w.id] || "", minimized: !!minimizedWindows[w.id], savedSig: savedWindows[w.id] || null, urls: windowUrls(w) }));
+  const update = { titleSnapshot };
+  // Where the board is (the last place, if it's closed now).
+  const boardWin = windows.find(w => (w.tabs || []).some(t => isBoardUrl(t.url)));
+  if (boardWin) {
+    const tab = boardWin.tabs.find(t => isBoardUrl(t.url));
+    const entry = real.indexOf(boardWin);
+    update.boardHome = { alone: entry === -1, entry, index: tab.index, windowId: boardWin.id };
+  }
+  await chrome.storage.local.set(update);
+}
+
+// After a restart: once the board's window is matched (homeWindowId), put a
+// board tab that came back alone in a window into it. Returns true when there
+// is nothing more to do (placed, already fine, or nothing to place).
+async function placeRestoredBoard(boardHome, homeWindowId) {
+  const boards = await getBoardTabs();
+  if (!boards.length) return false; // not back yet (or opened later: see openOrFocusBoard)
+  for (const tab of boards) {
+    if (tab.windowId === homeWindowId) return true;
+    const siblings = await chrome.tabs.query({ windowId: tab.windowId });
+    if (siblings.every(t => isBoardUrl(t.url))) {
+      await chrome.tabs.move(tab.id, { windowId: homeWindowId, index: boardHome.index }).catch(e => console.warn("Board move failed", e));
+      return true;
+    }
+  }
+  return true; // restored inside some other window with tabs: leave it
 }
 
 async function matchRestoredWindows(titleMatch) {
@@ -239,6 +302,18 @@ async function matchRestoredWindows(titleMatch) {
     if (entry.savedSig && !savedWindows[win.id]) { savedWindows[win.id] = entry.savedSig; savedChanged = true; }
   }
 
+  // The board's window found: remember its new id, and put a lone board back in it.
+  const home = titleMatch.boardHome;
+  if (home && !home.placed && !home.alone) {
+    const m = titleMatch.matched.find(m => m.index === home.entry);
+    if (m) {
+      home.windowId = m.winId;
+      const { boardHome } = await chrome.storage.local.get("boardHome");
+      await chrome.storage.local.set({ boardHome: { ...(boardHome || home), windowId: m.winId } });
+      home.placed = await placeRestoredBoard(home, m.winId);
+    }
+  }
+
   if (usedEntries.size) {
     titleMatch.entries = titleMatch.entries.filter((_, i) => !usedEntries.has(i));
     // Matched windows in their old order, then everything else as it was.
@@ -257,7 +332,7 @@ async function matchRestoredWindows(titleMatch) {
     await chrome.storage.local.set(update);
   }
 
-  if (titleMatch.entries.length) {
+  if (titleMatch.entries.length || (home && !home.alone && !home.placed)) {
     await chrome.storage.session.set({ titleMatch });
   } else {
     await chrome.storage.session.remove("titleMatch");
@@ -265,18 +340,25 @@ async function matchRestoredWindows(titleMatch) {
   }
 }
 
-chrome.runtime.onStartup.addListener(async () => {
-  const { titleSnapshot = [] } = await chrome.storage.local.get("titleSnapshot");
+chrome.runtime.onStartup.addListener(() => { matchWindowsAfterRestart(); });
+async function matchWindowsAfterRestart() {
+  const { titleSnapshot = [], boardHome = null } = await chrome.storage.local.get(["titleSnapshot", "boardHome"]);
+  // Last session's window ids (see above): stale, and possibly reused after a crash.
+  await chrome.storage.local.set({
+    titles: {}, minimizedWindows: {}, savedWindows: {}, windowOrder: [],
+    ...(boardHome ? { boardHome: { ...boardHome, windowId: null } } : {}),
+  });
   if (!titleSnapshot.length) return;
   await chrome.storage.session.set({
     titleMatch: {
       entries: titleSnapshot.map((e, index) => ({ title: e.title || "", minimized: e.minimized === true, savedSig: e.savedSig || null, urls: e.urls || [], index })),
       matched: [],
       until: Date.now() + TITLE_MATCH_WINDOW_MS,
+      boardHome: boardHome && boardHome.entry >= 0 ? { ...boardHome, windowId: null, placed: false } : null,
     },
   });
   scheduleTitleWork();
-});
+}
 
 // Write the snapshot right after install/reload instead of waiting for the
 // first tab change. ("chrome_update" happens at browser startup, where the

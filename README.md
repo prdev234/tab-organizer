@@ -43,6 +43,8 @@ Simply hover over and right click on a tab to instantly be brought to it! The bo
 
 You can always navigate back to it by clicking the icon on the toolbar at the top, or with `Alt+Shift+Home`. The board scrolls to the window you came from and briefly highlights it.
 
+The board remembers where its tab lives: in which window and at which position, or in a window of its own. If it's closed, the toolbar icon opens it there again. After a browser restart (including after a crash), if the board's tab comes back alone in a new window although it wasn't alone before, it's moved back into its window once that window has been restored. Window titles, minimized boxes and saved marks are given back to the restored windows by matching their tabs, never by the old window ids (after a crash the browser can reuse an old id, which used to give a window another window's title).
+
 ### Tab switcher
 
 `Alt+Shift+Q` or `Alt+Shift` + any arrow key opens the tab switcher, a list of your recently used tabs (most recent at the top, the Reflection Board included), like Alt+Tab. It works on any page, whether or not the board is open.

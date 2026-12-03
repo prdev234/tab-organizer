@@ -185,7 +185,19 @@ function updateUnsavedMarks() {
 
 // The dot (classic: *) just right of the window's title: after the title's
 // text in modern, after the title box in classic (which fits its text).
-const measureCanvas = document.createElement('canvas').getContext('2d');
+// Measured on the page (a hidden copy of the title's text in its font), so it
+// matches what's drawn exactly, letter-spacing and system fonts included.
+const measureSpan = document.createElement('span');
+measureSpan.setAttribute('aria-hidden', 'true');
+measureSpan.style.cssText = 'position:absolute;visibility:hidden;white-space:pre;left:-9999px;top:0;';
+document.body.appendChild(measureSpan);
+function textWidth(text, cs) {
+    for (const p of ['fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'fontStretch', 'letterSpacing', 'fontVariationSettings', 'fontOpticalSizing']) {
+        measureSpan.style[p] = cs[p];
+    }
+    measureSpan.textContent = text;
+    return measureSpan.getBoundingClientRect().width;
+}
 function placeWindowDot(box, hint) {
     let dot = box.querySelector(':scope > .window-unsaved-dot');
     if (!hint) { dot?.remove(); return; }
@@ -200,15 +212,19 @@ function placeWindowDot(box, hint) {
     let left;
     if (document.documentElement.dataset.theme === 'modern') {
         const cs = getComputedStyle(title);
-        measureCanvas.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
         const text = title.value || title.placeholder || '';
         const start = title.offsetLeft + title.clientLeft + parseFloat(cs.paddingLeft);
         const end = title.offsetLeft + title.offsetWidth - title.clientLeft - parseFloat(cs.paddingRight);
-        left = Math.min(start + measureCanvas.measureText(text).width, end) + 7;
+        left = Math.min(start + textWidth(text, cs), end) + 7;
     } else {
         left = title.offsetLeft + title.offsetWidth + 5;
     }
     dot.style.left = `${Math.round(left)}px`;
+}
+// Measured with the title's font: measure again once web/system fonts load.
+if (document.fonts) {
+    document.fonts.ready.then(() => updateUnsavedMarks());
+    document.fonts.addEventListener('loadingdone', () => updateUnsavedMarks());
 }
 // Typing a title moves the dot along (the title is only saved on change).
 document.addEventListener('input', (e) => {
