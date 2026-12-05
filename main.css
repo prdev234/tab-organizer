@@ -533,14 +533,28 @@
             display: flex;
         }
 
-        /* Not saved (unsaved.js): a * just right of the window's title box,
-           on the box's top edge (unsaved.js sets its left). */
+        /* Not saved (unsaved.js): a * on the box's top edge just right of the
+           window's title box. It's the title's next sibling and is anchored to
+           it (CSS anchor positioning, scoped to its own box), so it follows the
+           title as it grows with its text; min() keeps it inside the box. */
+        .child-grid {
+            anchor-scope: --window-title;
+        }
+
+        .editable-title {
+            anchor-name: --window-title;
+        }
+
         .window-unsaved-dot {
             position: absolute;
+            position-anchor: --window-title;
             top: 0;
+            left: min(calc(anchor(right) + 3px), calc(100% - 14px));
+            width: 12px;
             z-index: 20;
             transform: translateY(-55%);
-            padding: 0 3px;
+            padding: 0;
+            text-align: center;
             background: #111;
             color: #999;
             font-size: 16px;
@@ -839,6 +853,8 @@
             outline: none;
             white-space: nowrap;
             overflow: hidden;
+            /* a title too long for its box ends in … (while not being edited) */
+            text-overflow: ellipsis;
         }
 
         .editable-title:hover {

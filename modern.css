@@ -257,7 +257,8 @@ html[data-theme="modern"] {
         transform: none;
         height: 28px;
         max-height: none;
-        min-width: 140px;
+        /* as wide as its text (or placeholder), so the unsaved dot can follow it */
+        min-width: 40px;
         max-width: calc(100% - 210px);
         padding: 4px 8px;
         background: transparent;
@@ -327,9 +328,13 @@ html[data-theme="modern"] {
     .plus-tab-btn:hover { background: var(--m-accent-soft); color: var(--m-accent); }
     .group-delete-btn:hover { background: var(--m-danger-soft); color: var(--m-danger); }
 
-    /* Unsaved: a small muted amber dot right after the title's text. */
+    /* Unsaved: a small grey dot just right of the title. The title is as
+       wide as its text (+ 8px padding), so the dot sits ~10px past the text,
+       and past the title's edge when a long title is cut off; it stays
+       inside the box (main.css anchors it). */
     .window-unsaved-dot {
         top: 20px;
+        left: min(calc(anchor(right) + 1px), calc(100% - 16px));
         transform: none;
         width: 6px;
         height: 6px;
