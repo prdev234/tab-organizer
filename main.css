@@ -866,6 +866,28 @@
             color: transparent;
         }
 
+        /* Except while a restored window's old title is on its way (main.js,
+           titleStillLoading): a faint, slowly breathing hint. */
+        .editable-title.title-loading::placeholder {
+            color: inherit;
+            font-style: italic;
+        }
+
+        /* The input's own colour pulses, only while it is empty, so the
+           placeholder follows it and typed text never does. */
+        .editable-title.title-loading:placeholder-shown {
+            color: rgb(255 255 255 / 0.4);
+            animation: titleLoadingPulse 1.6s ease-in-out infinite;
+        }
+
+        @keyframes titleLoadingPulse {
+            50% { color: rgb(255 255 255 / 0.18); }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .editable-title.title-loading:placeholder-shown { animation: none; }
+        }
+
         /* Container for grouping these buttons */
         .button-container {
             display: flex;

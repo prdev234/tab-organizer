@@ -373,12 +373,44 @@ function saveSessionInternal() {
 }
 
 
+// After a browser restart the background worker gives restored windows their
+// old titles back over the first seconds (`titleMatch` in session storage,
+// background.js). Until a window is matched, or matching ends, its title box
+// says it's loading instead of looking unnamed.
+let titleMatchState = null; // { until, matched: Set of window ids } while pending
+let titleMatchTimer = null;
+
+function titleStillLoading(windowId) {
+    return !!titleMatchState && Date.now() < titleMatchState.until
+        && !titleMatchState.matched.has(Number(windowId));
+}
+
+function applyTitleMatch(titleMatch) {
+    clearTimeout(titleMatchTimer);
+    const pending = titleMatch && titleMatch.entries && titleMatch.entries.length && Date.now() < titleMatch.until;
+    const key = s => s ? s.until + ':' + [...s.matched].join() : '';
+    const before = key(titleMatchState);
+    titleMatchState = pending
+        ? { until: titleMatch.until, matched: new Set((titleMatch.matched || []).map(m => m.winId)) }
+        : null;
+    // Matching gives up at `until` even if the worker never writes again.
+    if (pending) titleMatchTimer = setTimeout(() => applyTitleMatch(null), titleMatch.until - Date.now());
+    if (groupData && key(titleMatchState) !== before) renderBoard();
+}
+
 function createEditableTitleBox(parentElement, windowId) {
     const title = document.createElement('input');
     title.className = 'editable-title';
     title.id = `window-title-${windowId}`;
     title.value = titles[windowId] || "";
-    title.placeholder = 'Untitled window'; // shown by the modern theme only (main.css hides it)
+    if (!title.value && titleStillLoading(windowId)) {
+        // Shown by both themes, so a restored window doesn't look unnamed for
+        // the few seconds before its old title arrives.
+        title.placeholder = 'Loading title…';
+        title.classList.add('title-loading');
+    } else {
+        title.placeholder = 'Untitled window'; // shown by the modern theme only (main.css hides it)
+    }
     title.dataset.hint = 'Name this window. The name comes back after a browser restart.';
     parentElement.appendChild(title);
     
@@ -1912,6 +1944,7 @@ chrome.storage.session.get('boardFocusWindow').then(({ boardFocusWindow }) => {
 // browser restart the background worker gives restored windows their old
 // titles, minimized state and places back.
 chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'session' && changes.titleMatch) applyTitleMatch(changes.titleMatch.newValue);
     if (area !== 'local') return;
     if (changes.titles) {
         const next = changes.titles.newValue || {};
@@ -1936,9 +1969,13 @@ chrome.storage.onChanged.addListener((changes, area) => {
     }
 });
 
-chrome.storage.local.get(['titles', 'windowOrder', 'minimizedWindows'], (result) => {
+Promise.all([
+    chrome.storage.local.get(['titles', 'windowOrder', 'minimizedWindows']),
+    chrome.storage.session.get('titleMatch').catch(() => ({})),
+]).then(([result, { titleMatch }]) => {
     if (result && result.titles) titles = result.titles;
     if (result && result.minimizedWindows) minimizedWindows = result.minimizedWindows;
     if (result && Array.isArray(result.windowOrder)) windowOrder = result.windowOrder;
+    applyTitleMatch(titleMatch); // before the first render (groupData is still unset)
     syncGroupDataFromBrowser();
 });

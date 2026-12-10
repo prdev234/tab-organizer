@@ -277,6 +277,21 @@ html[data-theme="modern"] {
         font-weight: 500;
     }
 
+    .editable-title.title-loading::placeholder {
+        color: inherit;
+        font-style: italic;
+        font-weight: 400;
+    }
+
+    .editable-title.title-loading:placeholder-shown {
+        color: var(--m-faint);
+        animation-name: titleLoadingPulseModern;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .editable-title.title-loading:placeholder-shown { animation: none; }
+    }
+
     .editable-title:hover {
         background: var(--m-surface-2);
     }
@@ -890,4 +905,9 @@ html[data-theme="modern"] {
         color: var(--m-accent);
         border-radius: 8px;
     }
+}
+
+/* Keyframes can't be nested in the theme block above. */
+@keyframes titleLoadingPulseModern {
+    50% { color: var(--m-line-2); }
 }
