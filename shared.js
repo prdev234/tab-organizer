@@ -29,26 +29,31 @@ function getFaviconUrl(pageUrl, size = 32) {
 }
 
 // Saved layout format (JSON files, internal save and autosave):
-//   [{ windowId, title, minimized, tabs: [{ id, title, url, windowId, groupId }] }, ...]
+//   [{ windowId, title, minimized, notes?, tabs: [{ id, title, url, windowId, groupId, notes? }] }, ...]
 // `groups` is an array of tab arrays, one per window. `minimized` is whether
 // the window's box is minimized on the board (not the real window); saves
 // made before it existed lack the key, and a missing key means expanded.
-function serializeTabGroups(groups, titles, minimized = {}) {
+// `notes` (optional, on a window or a tab): plain text, only written when not
+// empty; `notesMaps` is { windows: id -> text, tabs: id -> text } (notes.js).
+function serializeTabGroups(groups, titles, minimized = {}, notesMaps = {}) {
+    const winNotes = notesMaps.windows || {};
+    const tabNotesById = notesMaps.tabs || {};
+    const withNotes = (obj, text) => (typeof text === 'string' && text.trim() ? { ...obj, notes: text } : obj);
     return groups.map(group => {
         if (!group || !group.length) return null;
         const windowId = group[0].windowId;
-        return {
+        return withNotes({
             windowId,
             title: titles[windowId] || '',
             minimized: !!minimized[windowId],
-            tabs: group.map(tab => ({
+            tabs: group.map(tab => withNotes({
                 id: tab.id,
                 title: tab.title,
                 url: tab.url,
                 windowId: tab.windowId,
                 groupId: tab.groupId || null,
-            })),
-        };
+            }, tabNotesById[tab.id])),
+        }, winNotes[windowId]);
     }).filter(Boolean);
 }
 

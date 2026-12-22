@@ -1695,3 +1695,149 @@
             flex-wrap: wrap;
             column-gap: 14px;
         }
+
+        /* Notes (notes.js) ------------------------------------------------ */
+        /* A tab's notes button: shown on hover left of the ×; a tab with notes
+           always shows it (where the × appears on hover). */
+        .tab-notes-btn {
+            position: absolute;
+            top: 50%;
+            right: 6px;
+            transform: translateY(-50%);
+            width: 22px;
+            height: 22px;
+            padding: 0;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            background: inherit; /* hides the title text under it */
+            border: none;
+            border-radius: 4px;
+            color: #666;
+            cursor: pointer;
+        }
+
+        .tab-notes-btn svg,
+        .group-notes-btn svg {
+            width: 14px;
+            height: 14px;
+            fill: currentColor;
+        }
+
+        .grid-item:hover > .tab-notes-btn {
+            display: flex;
+            right: 32px;
+        }
+
+        .tab-notes-btn.has-notes {
+            display: flex;
+            color: #e0b84a;
+        }
+
+        .grid-item:has(> .tab-notes-btn.has-notes) {
+            padding-right: 32px;
+        }
+
+        .tab-notes-btn:hover {
+            color: #fff;
+        }
+
+        .group-notes-btn.has-notes {
+            color: #e0b84a;
+            border-color: #e0b84a;
+        }
+
+        /* A window with notes keeps its notes button showing, alone. */
+        .child-grid:not(:hover) > .window-bar:has(> .group-notes-btn.has-notes) {
+            display: flex;
+        }
+
+        .child-grid:not(:hover) > .window-bar > :not(.group-notes-btn.has-notes) {
+            display: none;
+        }
+
+        #notes-popout {
+            position: fixed;
+            z-index: 10000;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            padding: 8px;
+            background: #23272e;
+            color: #fff;
+            border: 1px solid #444;
+            border-radius: 8px;
+            box-shadow: 0 4px 20px #000a;
+        }
+
+        #notes-popout[hidden] {
+            display: none;
+        }
+
+        .notes-popout-header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .notes-popout-label {
+            flex: 1 1 0;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            font-size: 13px;
+            font-weight: bold;
+        }
+
+        .notes-popout-close {
+            flex: 0 0 auto;
+            width: 22px;
+            height: 22px;
+            padding: 0;
+            background: none;
+            border: none;
+            border-radius: 4px;
+            color: #aaa;
+            font-size: 16px;
+            cursor: pointer;
+        }
+
+        .notes-popout-close:hover {
+            background: #ffffff22;
+            color: #fff;
+        }
+
+        .notes-popout-text {
+            width: 340px;
+            height: 180px;
+            min-width: 200px;
+            min-height: 80px;
+            box-sizing: border-box;
+            resize: both;
+            padding: 6px 8px;
+            background: #111;
+            color: #eee;
+            border: 1px solid #444;
+            border-radius: 4px;
+            font: 14px/1.4 Consolas, 'Courier New', monospace;
+        }
+
+        .notes-popout-text:focus {
+            outline: none;
+            border-color: #2196F3;
+        }
+
+        /* A tab's notes in its hover preview. */
+        #tab-hover-preview > .preview-notes {
+            margin-top: 6px;
+            padding-top: 6px;
+            border-top: 1px solid #444;
+            color: #e8d89c;
+            font-size: 13px;
+            white-space: pre-wrap;
+            overflow: hidden;
+            display: -webkit-box;
+            -webkit-box-orient: vertical;
+            -webkit-line-clamp: 6;
+        }

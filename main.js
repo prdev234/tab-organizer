@@ -68,6 +68,12 @@ function showTabPreview(tab, anchorEl) {
     urlEl.textContent = tab.url || '';
 
     preview.append(header, urlEl);
+    if (hasNote(tabNotes[tab.id])) { // notes.js
+        const notesEl = document.createElement('div');
+        notesEl.className = 'preview-notes';
+        notesEl.textContent = tabNotes[tab.id];
+        preview.appendChild(notesEl);
+    }
 
     preview.style.display = "block";
     positionPreview(preview, anchorEl);
@@ -172,7 +178,7 @@ chrome.runtime.onMessage.addListener((message) => {
 
 // Convert board groups into the saved format.
 function serializeGroups(groups = groupData) {
-    return serializeTabGroups(groups, titles, minimizedWindows);
+    return serializeTabGroups(groups, titles, minimizedWindows, notesForSave()); // notes.js
 }
 
 // Throws a readable error if `saved` isn't a layout we can restore.
@@ -185,7 +191,11 @@ function prepareSavedLayout(saved) {
             title: typeof win.title === 'string' ? win.title : '',
             // Older saves have no `minimized` key: they open expanded.
             minimized: win.minimized === true,
-            tabs: win.tabs.filter(t => t && typeof t.url === 'string' && t.url && !isBoardTab(t)),
+            // Notes are optional: files without them (or with a non-string) have none.
+            notes: typeof win.notes === 'string' ? win.notes : '',
+            tabs: win.tabs
+                .filter(t => t && typeof t.url === 'string' && t.url && !isBoardTab(t))
+                .map(t => ({ ...t, notes: typeof t.notes === 'string' ? t.notes : '' })),
         }))
         .filter(win => win.tabs.length > 0);
     if (windows.length === 0) throw new Error('The saved layout contains no tabs to restore.');
@@ -266,11 +276,13 @@ async function restoreState(saved, { replace = false, source = { name: '' } } = 
         for (const win of windows) {
             const [first, ...rest] = win.tabs;
             let newWindow;
+            let firstOpened = true;
             try {
                 newWindow = await chrome.windows.create({ state: 'maximized', focused: true, url: first.url });
             } catch (e) {
                 // The first URL may be one the browser refuses to open; fall back to a blank window.
                 failed.push(first.url);
+                firstOpened = false;
                 newWindow = await chrome.windows.create({ state: 'maximized', focused: true });
             }
             // Keep the user on the board while the rest of the window fills in.
@@ -289,6 +301,11 @@ async function restoreState(saved, { replace = false, source = { name: '' } } = 
 
             const results = await runLimited(rest, 6, tab => createUnloadedTab(newWindow.id, tab.url));
             results.forEach((r, i) => { if (!r.ok) failed.push(rest[i].url); });
+            // Notes go to the new window and to each tab that opened (notes.js).
+            const firstTab = newWindow.tabs && newWindow.tabs[0];
+            const tabIdNotes = results.map((r, i) => r.ok ? [r.value.id, rest[i].notes] : null).filter(Boolean);
+            if (firstTab && firstOpened) tabIdNotes.unshift([firstTab.id, first.notes]);
+            addRestoredNotes(newWindow.id, win.notes, tabIdNotes);
             createdWindowIds.push(newWindow.id);
         }
         chrome.storage.local.set({ titles });
@@ -431,6 +448,7 @@ function pruneTitles(windows) {
     pruneWindowMap('titles', live, () => titles, v => { titles = v; });
     pruneWindowMap('minimizedWindows', live, () => minimizedWindows, v => { minimizedWindows = v; });
     pruneSavedWindows(live); // unsaved.js
+    pruneNotes(windows); // notes.js
 }
 
 // Prunes the stored copy of a window-id-keyed map rather than our in-memory
@@ -805,7 +823,7 @@ function createGroup(items = [], idx, windowId = null, titleText = '-') {
         e.stopPropagation();
         const tabs = groupData[idx];
         if (!tabs || !tabs.length) return;
-        openSaveDialog(serializeGroups([tabs]), saveNameFor([tabs]));
+        openSaveDialog(serializeGroups([tabs]), saveNameFor([tabs]), { nameWindow: true });
     });
 
     // Force load this window's unloaded tabs (force-load.js).
@@ -832,7 +850,8 @@ function createGroup(items = [], idx, windowId = null, titleText = '-') {
     // All of the box's buttons in one row on the title's row (shown on hover).
     const windowBar = document.createElement('div');
     windowBar.className = 'window-bar';
-    windowBar.append(forceLoadBtn, saveBtn, saveInternalBtn, plusTabBtn, minimizeBtn, deleteBtn);
+    const notesBtn = createWindowNotesButton(windowId); // notes.js
+    windowBar.append(notesBtn, forceLoadBtn, saveBtn, saveInternalBtn, plusTabBtn, minimizeBtn, deleteBtn);
     group.appendChild(windowBar);
 
     // A minimized box hides its tabs (CSS) and shows a one-line summary
@@ -1032,6 +1051,7 @@ function createGridItem(itemObj) {
         });
     };
     item.appendChild(btn);
+    item.appendChild(createTabNotesButton(itemObj)); // notes.js
 
     if (selectedTabIds.has(itemObj.id)) item.classList.add('selected');
     return item;

@@ -905,6 +905,53 @@ html[data-theme="modern"] {
         color: var(--m-accent);
         border-radius: 8px;
     }
+
+    /* Notes (notes.js) ------------------------------------------------- */
+    .tab-notes-btn {
+        right: 5px;
+        border-radius: 6px;
+        color: var(--m-muted);
+    }
+
+    .grid-item:hover > .tab-notes-btn { right: 29px; }
+    .tab-notes-btn.has-notes { color: var(--m-warn); }
+    .grid-item:has(> .tab-notes-btn.has-notes) { padding-right: 30px; }
+    .tab-notes-btn:hover { color: var(--m-warn); }
+
+    .group-notes-btn:hover { background: var(--m-warn-soft); color: var(--m-warn); }
+    .group-notes-btn.has-notes { color: var(--m-warn); }
+
+    .child-grid:not(:hover) > .window-bar:has(> .group-notes-btn.has-notes) {
+        opacity: 1;
+        pointer-events: auto;
+    }
+
+    #notes-popout {
+        background: var(--m-surface-2);
+        color: var(--m-text);
+        border: 1px solid var(--m-line-2);
+        border-radius: 12px;
+        box-shadow: var(--m-shadow-pop);
+        font-family: var(--m-font);
+    }
+
+    .notes-popout-label { font-weight: 600; color: var(--m-text-2); }
+    .notes-popout-close { color: var(--m-muted); border-radius: 6px; }
+    .notes-popout-close:hover { background: var(--m-surface-3); color: var(--m-text); }
+
+    .notes-popout-text {
+        background: var(--m-bg);
+        color: var(--m-text);
+        border: 1px solid var(--m-line);
+        border-radius: 8px;
+    }
+
+    .notes-popout-text:focus { border-color: var(--m-accent); }
+
+    #tab-hover-preview > .preview-notes {
+        border-top-color: var(--m-line-2);
+        color: #f1d9a0;
+    }
 }
 
 /* Keyframes can't be nested in the theme block above. */

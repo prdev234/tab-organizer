@@ -123,8 +123,8 @@ function scheduleAutosave() {
 
 async function runAutosave() {
   autosaveTimer = null;
-  const { autosaveEnabled, titles = {}, windowOrder = [], minimizedWindows = {} } =
-    await chrome.storage.local.get(["autosaveEnabled", "titles", "windowOrder", "minimizedWindows"]);
+  const { autosaveEnabled, titles = {}, windowOrder = [], minimizedWindows = {}, windowNotes = {}, tabNotes = {} } =
+    await chrome.storage.local.get(["autosaveEnabled", "titles", "windowOrder", "minimizedWindows", "windowNotes", "tabNotes"]);
   if (!autosaveEnabled) return;
 
   // The board sets this while restoring, so we don't save a half-built session.
@@ -138,7 +138,7 @@ async function runAutosave() {
   // Save in the board's window order (windows it hasn't seen yet go last).
   const rank = id => { const i = windowOrder.indexOf(id); return i === -1 ? Infinity : i; };
   windows.sort((a, b) => rank(a.id) - rank(b.id));
-  const saved = serializeTabGroups(windows.map(w => w.tabs || []), titles, minimizedWindows);
+  const saved = serializeTabGroups(windows.map(w => w.tabs || []), titles, minimizedWindows, { windows: windowNotes, tabs: tabNotes });
   if (!saved.some(w => w.tabs.some(t => !isBoardTab(t)))) return; // nothing worth saving
   await chrome.storage.local.set({ autoSave: saved, autoSavedAt: Date.now() });
 }
@@ -151,10 +151,10 @@ chrome.runtime.onStartup.addListener(async () => {
   }
 });
 
-// Window titles, order and minimized boxes are edited on the board; include
-// them in the next autosave.
+// Window titles, order, minimized boxes and notes are edited on the board;
+// include them in the next autosave.
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === "local" && (changes.titles || changes.windowOrder || changes.minimizedWindows)) scheduleAutosave();
+  if (area === "local" && (changes.titles || changes.windowOrder || changes.minimizedWindows || changes.windowNotes || changes.tabNotes)) scheduleAutosave();
 });
 
 chrome.runtime.onMessage.addListener((message) => {
@@ -227,14 +227,17 @@ async function runTitleWork() {
 }
 
 async function writeTitleSnapshot() {
-  const { titles = {}, windowOrder = [], minimizedWindows = {}, savedWindows = {} } =
-    await chrome.storage.local.get(["titles", "windowOrder", "minimizedWindows", "savedWindows"]);
+  const { titles = {}, windowOrder = [], minimizedWindows = {}, savedWindows = {}, windowNotes = {}, tabNotes = {} } =
+    await chrome.storage.local.get(["titles", "windowOrder", "minimizedWindows", "savedWindows", "windowNotes", "tabNotes"]);
   const windows = await chrome.windows.getAll({ populate: true, windowTypes: ["normal"] });
   const rank = id => { const i = windowOrder.indexOf(id); return i === -1 ? Infinity : i; };
   windows.sort((a, b) => rank(a.id) - rank(b.id));
   const real = windows.filter(w => windowUrls(w).length);
   const titleSnapshot = real
-    .map(w => ({ title: titles[w.id] || "", minimized: !!minimizedWindows[w.id], savedSig: savedWindows[w.id] || null, urls: windowUrls(w) }));
+    .map(w => ({
+      title: titles[w.id] || "", minimized: !!minimizedWindows[w.id], savedSig: savedWindows[w.id] || null, urls: windowUrls(w),
+      notes: windowNotes[w.id] || "", tabNotes: snapshotTabNotes(w, tabNotes),
+    }));
   const update = { titleSnapshot };
   // Where the board is (the last place, if it's closed now).
   const boardWin = windows.find(w => (w.tabs || []).some(t => isBoardUrl(t.url)));
@@ -244,6 +247,29 @@ async function writeTitleSnapshot() {
     update.boardHome = { alone: entry === -1, entry, index: tab.index, windowId: boardWin.id };
   }
   await chrome.storage.local.set(update);
+}
+
+// A window's tab notes for the snapshot, by URL in tab order (tab ids change
+// on restart): [{ url, notes }].
+function snapshotTabNotes(win, tabNotes) {
+  return (win.tabs || [])
+    .filter(t => tabNotes[t.id] && (t.url || t.pendingUrl))
+    .map(t => ({ url: t.url || t.pendingUrl, notes: tabNotes[t.id] }));
+}
+
+// Give a matched window's tabs their notes back: each note goes to the first
+// tab with its URL that doesn't have one yet. Returns true if any was set.
+function restoreTabNotes(win, entryTabNotes, tabNotes) {
+  let changed = false;
+  const used = new Set();
+  for (const { url, notes } of entryTabNotes || []) {
+    const tab = (win.tabs || []).find(t => !used.has(t.id) && (t.url || t.pendingUrl) === url && !tabNotes[t.id]);
+    if (!tab) continue;
+    used.add(tab.id);
+    tabNotes[tab.id] = notes;
+    changed = true;
+  }
+  return changed;
 }
 
 // After a restart: once the board's window is matched (homeWindowId), put a
@@ -264,8 +290,8 @@ async function placeRestoredBoard(boardHome, homeWindowId) {
 }
 
 async function matchRestoredWindows(titleMatch) {
-  const { titles = {}, windowOrder = [], minimizedWindows = {}, savedWindows = {} } =
-    await chrome.storage.local.get(["titles", "windowOrder", "minimizedWindows", "savedWindows"]);
+  const { titles = {}, windowOrder = [], minimizedWindows = {}, savedWindows = {}, windowNotes = {}, tabNotes = {} } =
+    await chrome.storage.local.get(["titles", "windowOrder", "minimizedWindows", "savedWindows", "windowNotes", "tabNotes"]);
   const windows = await chrome.windows.getAll({ populate: true, windowTypes: ["normal"] });
   const alreadyMatched = new Set(titleMatch.matched.map(m => m.winId));
 
@@ -289,6 +315,7 @@ async function matchRestoredWindows(titleMatch) {
   let titlesChanged = false;
   let minimizedChanged = false;
   let savedChanged = false;
+  let notesChanged = false;
   for (const { win, i } of pairs) {
     if (usedWins.has(win.id) || usedEntries.has(i)) continue;
     usedWins.add(win.id);
@@ -300,6 +327,8 @@ async function matchRestoredWindows(titleMatch) {
     if (entry.minimized === true && !minimizedWindows[win.id]) { minimizedWindows[win.id] = true; minimizedChanged = true; }
     // What was last saved for it (the board's unsaved marks, unsaved.js).
     if (entry.savedSig && !savedWindows[win.id]) { savedWindows[win.id] = entry.savedSig; savedChanged = true; }
+    if (entry.notes && !windowNotes[win.id]) { windowNotes[win.id] = entry.notes; notesChanged = true; }
+    if (restoreTabNotes(win, entry.tabNotes, tabNotes)) notesChanged = true;
   }
 
   // The board's window found: remember its new id, and put a lone board back in it.
@@ -329,6 +358,7 @@ async function matchRestoredWindows(titleMatch) {
     if (titlesChanged) update.titles = titles;
     if (minimizedChanged) update.minimizedWindows = minimizedWindows;
     if (savedChanged) update.savedWindows = savedWindows;
+    if (notesChanged) { update.windowNotes = windowNotes; update.tabNotes = tabNotes; }
     await chrome.storage.local.set(update);
   }
 
@@ -345,13 +375,16 @@ async function matchWindowsAfterRestart() {
   const { titleSnapshot = [], boardHome = null } = await chrome.storage.local.get(["titleSnapshot", "boardHome"]);
   // Last session's window ids (see above): stale, and possibly reused after a crash.
   await chrome.storage.local.set({
-    titles: {}, minimizedWindows: {}, savedWindows: {}, windowOrder: [],
+    titles: {}, minimizedWindows: {}, savedWindows: {}, windowOrder: [], windowNotes: {}, tabNotes: {},
     ...(boardHome ? { boardHome: { ...boardHome, windowId: null } } : {}),
   });
   if (!titleSnapshot.length) return;
   await chrome.storage.session.set({
     titleMatch: {
-      entries: titleSnapshot.map((e, index) => ({ title: e.title || "", minimized: e.minimized === true, savedSig: e.savedSig || null, urls: e.urls || [], index })),
+      entries: titleSnapshot.map((e, index) => ({
+        title: e.title || "", minimized: e.minimized === true, savedSig: e.savedSig || null, urls: e.urls || [], index,
+        notes: typeof e.notes === "string" ? e.notes : "", tabNotes: Array.isArray(e.tabNotes) ? e.tabNotes : [],
+      })),
       matched: [],
       until: Date.now() + TITLE_MATCH_WINDOW_MS,
       boardHome: boardHome && boardHome.entry >= 0 ? { ...boardHome, windowId: null, placed: false } : null,
@@ -369,7 +402,7 @@ chrome.runtime.onInstalled.addListener(({ reason }) => {
 
 // A title edited, a window moved or a box minimized on the board: refresh the snapshot.
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === "local" && (changes.titles || changes.windowOrder || changes.minimizedWindows || changes.savedWindows)) scheduleTitleWork();
+  if (area === "local" && (changes.titles || changes.windowOrder || changes.minimizedWindows || changes.savedWindows || changes.windowNotes || changes.tabNotes)) scheduleTitleWork();
 });
 
 /* ------------------------------------------------------------------ */

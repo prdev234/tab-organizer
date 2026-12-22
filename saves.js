@@ -526,6 +526,9 @@ function searchMatch(save, q) {
             }
         }
         if ((w.title || '').toLowerCase().includes(q)) return { hit: true, note: `window: ${w.title}` };
+        const tabNote = (w.tabs || []).find(t => typeof t.notes === 'string' && t.notes.toLowerCase().includes(q));
+        if (tabNote) return { hit: true, note: `tab notes: ${tabNote.title || tabNote.url}` };
+        if (typeof w.notes === 'string' && w.notes.toLowerCase().includes(q)) return { hit: true, note: `window notes: ${w.title || 'untitled window'}` };
     }
     return { hit: false };
 }
@@ -707,7 +710,9 @@ function lastSessionSave(store) {
 }
 
 // Open the dialog to store `windows`. kind: "session" or "window" (see above).
-async function openSaveDialog(windows, defaultName, { kind = 'window' } = {}) {
+// nameWindow: from a window's own save button; an untitled window takes the
+// save's name as its title (nameUntitledWindow).
+async function openSaveDialog(windows, defaultName, { kind = 'window', nameWindow = false } = {}) {
     if (!windows || !windows.length) {
         alert('Nothing to save.');
         return;
@@ -732,6 +737,7 @@ async function openSaveDialog(windows, defaultName, { kind = 'window' } = {}) {
     saveDialogState.windows = windows;
     saveDialogState.defaultName = defaultName || '';
     saveDialogState.kind = kind;
+    saveDialogState.nameWindow = nameWindow;
     document.getElementById('save-dialog-title').textContent =
         windows.length === 1 ? 'Save window internally' : 'Save session internally';
     document.getElementById('save-summary').textContent =
@@ -747,6 +753,23 @@ async function openSaveDialog(windows, defaultName, { kind = 'window' } = {}) {
     await pickBrowser.openAt(startFolder);
     nameInput.focus();
     nameInput.select();
+}
+
+// A window saved from its own save button with no title takes the save's
+// name, in the save too, so the saved copy and the live window still match
+// (unsaved.js signatures include the title).
+function nameUntitledWindow(windows, name) {
+    if (!windows || windows.length !== 1) return;
+    const id = windows[0].windowId;
+    if (titles[id]) return;
+    titles[id] = name;
+    windows[0].title = name;
+    chrome.storage.local.set({ titles });
+    const input = document.getElementById(`window-title-${id}`);
+    if (input) {
+        input.value = name;
+        input.classList.remove('title-loading');
+    }
 }
 
 async function submitSaveDialog() {
@@ -772,6 +795,7 @@ async function submitSaveDialog() {
         savedId = newSaveId();
         store.saves.push({ id: savedId, name, folder, at: Date.now(), windows });
     }
+    if (saveDialogState.nameWindow) nameUntitledWindow(windows, name);
     store.lastSavedId = savedId;
     if (saveDialogState.kind === 'session') store.lastSessionSaveId = savedId;
     await writeSavesStore(store);
